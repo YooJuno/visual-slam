@@ -82,15 +82,28 @@ def localization_command(args) -> None:
 
 def benchmark_command(args) -> None:
     frames = load_sequence(args.dataset)
-    if args.split == "interleaved":
+    pivot = int(len(frames) * args.map_fraction)
+    if args.query_dataset:
+        if args.query_dataset.resolve() == args.dataset.resolve():
+            raise ValueError("Use a separate directory for --query-dataset or use a temporal holdout")
+        map_frames = frames[:pivot:args.map_step]
+        query_frames = load_sequence(args.query_dataset, require_depth=False)[::args.query_step]
+    elif args.split == "interleaved":
         map_frames, query_frames = frames[::args.map_step], frames[1::args.map_step * args.query_step]
     else:
-        pivot = int(len(frames) * args.map_fraction)
         map_frames, query_frames = frames[:pivot:args.map_step], frames[pivot::args.query_step]
     if not map_frames or not query_frames or not set(map_frames).isdisjoint(query_frames):
         raise ValueError("Mapping and query sets must be nonempty and disjoint")
+    truth_path = args.dataset / "groundtruth.txt"
+    ground_truth = GroundTruth(truth_path) if truth_path.exists() else None
+    query_truth = ground_truth if not args.query_dataset else None
+    if args.shared_ground_truth:
+        if ground_truth is None:
+            raise ValueError("Mapping groundtruth.txt is required to score a second recording")
+        query_truth = GroundTruth(args.query_dataset / "groundtruth.txt")
     mapping, cloud, timing = make_map(args, map_frames)
     visual_map = VisualMap.load(args.out)
+    query_camera = Camera.load(args.query_camera) if args.query_camera else visual_map.camera
     runs = {}
     index_times = {}
     methods = {f"adaptive-{args.candidates}": (args.candidates, True)} if args.candidates else {"exhaustive": (0, False)}
@@ -98,24 +111,27 @@ def benchmark_command(args) -> None:
         methods["top-6"] = (6, False)
         methods["exhaustive"] = (0, False)
     for label, (limit, early_stop) in methods.items():
-        runs[label], index_times[label] = run_queries(query_frames, visual_map, visual_map.camera,
+        runs[label], index_times[label] = run_queries(query_frames, visual_map, query_camera,
                                                        limit, args.features, not args.rgb_only, early_stop, args.clahe)
-    truth_path = args.dataset / "groundtruth.txt"
-    ground_truth = GroundTruth(truth_path) if truth_path.exists() else None
-    summary, _ = evaluate(mapping, runs, ground_truth)
-    summary.update({"sequence": args.dataset.name, "split": args.split, "associated_frames": len(frames),
+    summary, _ = evaluate(mapping, runs, ground_truth, query_truth)
+    split = "independent" if args.query_dataset else args.split
+    summary.update({"sequence": args.dataset.name, "split": split, "associated_frames": len(frames),
                     "map_step": args.map_step, "query_step": args.query_step,
-                    "map_fraction": args.map_fraction if args.split == "tail" else None,
+                    "map_fraction": args.map_fraction if split != "interleaved" else None,
                     "query_depth_verification": not args.rgb_only, "features": args.features,
                     "clahe": args.clahe, "flow_fallback": not args.no_flow,
                     "opencv_threads": args.threads, "voxel_m": args.voxel_m,
                     "timing": {**timing, "reopen_index_ms": index_times}})
+    if args.query_dataset:
+        summary["query_sequence"] = args.query_dataset.name
+        summary["shared_ground_truth"] = args.shared_ground_truth
     (args.out / "metrics.json").write_text(json.dumps(summary, indent=2) + "\n")
     write_queries(args.out, runs)
     if args.media:
         from .render import render_results
 
-        render_results(args.out, args.dataset.name, mapping, cloud, next(iter(runs.values())))
+        title = f"{args.dataset.name} / {args.query_dataset.name}" if args.query_dataset else args.dataset.name
+        render_results(args.out, title, mapping, cloud, next(iter(runs.values())), query_camera)
     print(json.dumps(summary, indent=2))
 
 
@@ -146,12 +162,23 @@ def main(argv=None) -> None:
         if command == "benchmark":
             sub.add_argument("--split", choices=["tail", "interleaved"], default="tail")
             sub.add_argument("--map-fraction", type=float, default=0.75)
+            sub.add_argument("--query-dataset", type=Path, help="independent recording of the mapped scene")
+            sub.add_argument("--query-camera", type=Path, help="calibration JSON for the independent query camera")
+            sub.add_argument("--shared-ground-truth", action="store_true",
+                             help="score independent records using their known common reference coordinate system")
             sub.add_argument("--compare", action="store_true", help="also measure fixed top-6 and exhaustive matching")
             sub.add_argument("--media", action="store_true", help="write PNG plots and an animated GIF")
     args = parser.parse_args(argv)
-    if (getattr(args, "candidates", 0) < 0 or not 0 < getattr(args, "map_fraction", 0.5) < 1
+    independent = getattr(args, "query_dataset", None) is not None
+    if independent and args.split == "interleaved":
+        parser.error("independent and interleaved query modes are mutually exclusive")
+    if not independent and (getattr(args, "query_camera", None) or getattr(args, "shared_ground_truth", False)):
+        parser.error("--query-camera and --shared-ground-truth require --query-dataset")
+    fraction = getattr(args, "map_fraction", 0.5)
+    if (getattr(args, "candidates", 0) < 0 or not 0 < fraction <= 1 or (fraction == 1 and not independent)
             or not getattr(args, "voxel_m", 1) > 0):
-        parser.error("candidates must be nonnegative, map-fraction in (0,1), and voxel-m positive")
+        parser.error("candidates must be nonnegative, voxel-m positive, and map-fraction in (0,1). "
+                     "Independent records allow map-fraction=1.")
     cv2.setNumThreads(args.threads)
     cv2.setRNGSeed(17)
     args.handler(args)

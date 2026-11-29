@@ -14,6 +14,7 @@ TARTAN = ("https://airlab-cloud.andrew.cmu.edu:8080/swift/v1/"
           "AUTH_ac8533a83cff4d48bc8c608ad222d330/tartanair_v2/ArchVizTinyHouseNight/Data_easy")
 SEQUENCES = {
     "desk": ("freiburg1", "desk", "e983d6830916e66dc4a46a71368046b149b283de87769690e7aa4e0b9483530c"),
+    "desk2": ("freiburg1", "desk2", "a569e4cb453a3cd9285bc985fcb109e65f055c75b33a4b155acd9a68d96b77d2"),
     "office": ("freiburg3", "long_office_household", "c7cd8e1afb87c80e5744a356214819b110fa09b4744fa4ba0cc2382f9ba59e9c"),
 }
 TARTAN_ARCHIVES = {
@@ -78,7 +79,7 @@ def extract_tum(archive: Path, output: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("dataset", choices=["desk", "office", "tartan"])
+    parser.add_argument("dataset", choices=[*SEQUENCES, "tartan"])
     parser.add_argument("--out", type=Path, default=Path("data"))
     args = parser.parse_args()
     if args.dataset == "tartan":

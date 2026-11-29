@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from .dataset import Camera
 from .evaluation import QueryResult
 from .mapping import MappingResult
 
@@ -20,7 +21,7 @@ def positions(results: list[QueryResult], predicted: bool) -> np.ndarray:
 
 
 def render_results(directory: Path, name: str, mapping: MappingResult, cloud: tuple[np.ndarray, np.ndarray],
-                   queries: list[QueryResult]) -> None:
+                   queries: list[QueryResult], query_camera: Camera) -> None:
     xyz, rgb = cloud
     keyframes = np.stack([k.world_from_camera[:3, 3] for k in mapping.visual_map.keyframes])
     estimated, truth = positions(queries, True), positions(queries, False)
@@ -70,10 +71,10 @@ def render_results(directory: Path, name: str, mapping: MappingResult, cloud: tu
     fig.savefig(directory / "query-metrics.png", dpi=135)
     plt.close(fig)
 
-    _render_gif(directory / "relocalization.gif", name, mapping, display, keyframes, estimated, truth, queries)
+    _render_gif(directory / "relocalization.gif", name, query_camera, display, keyframes, estimated, truth, queries)
 
 
-def _render_gif(path, title, mapping, points, keyframes, estimated, truth, queries) -> None:
+def _render_gif(path, title, camera, points, keyframes, estimated, truth, queries) -> None:
     width, height = 680, 320
     font = ImageFont.load_default(size=15)
     small = ImageFont.load_default(size=12)
@@ -105,7 +106,7 @@ def _render_gif(path, title, mapping, points, keyframes, estimated, truth, queri
     for i in indices:
         result = queries[i]
         slide = background.copy()
-        source = cv2.cvtColor(result.frame.color(mapping.visual_map.camera), cv2.COLOR_BGR2RGB)
+        source = cv2.cvtColor(result.frame.color(camera), cv2.COLOR_BGR2RGB)
         camera_image = Image.fromarray(source)
         camera_image.thumbnail((324, 226), Image.Resampling.LANCZOS)
         slide.paste(camera_image, (14, 55))

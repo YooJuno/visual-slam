@@ -64,8 +64,8 @@ class GroundTruth:
         return pose(self.orientations(timestamp).as_matrix(), translation)
 
 
-def evaluate(mapping: MappingResult, runs: dict[str, list[QueryResult]],
-             truth: GroundTruth | None) -> tuple[dict, np.ndarray | None]:
+def evaluate(mapping: MappingResult, runs: dict[str, list[QueryResult]], truth: GroundTruth | None,
+             query_truth: GroundTruth | None) -> tuple[dict, np.ndarray | None]:
     summary: dict = {"mapping": {"frames": len(mapping.odometry),
                                 "tracked": sum(row.world_from_camera is not None for row in mapping.odometry),
                                 "keyframes": len(mapping.visual_map.keyframes),
@@ -92,7 +92,7 @@ def evaluate(mapping: MappingResult, runs: dict[str, list[QueryResult]],
     summary["query"] = {}
     for label, results in runs.items():
         for result in results:
-            if world_from_map is None or (gt := truth.at(result.frame.timestamp)) is None:
+            if world_from_map is None or query_truth is None or (gt := query_truth.at(result.frame.timestamp)) is None:
                 continue
             result.truth_in_map = inverse(world_from_map) @ gt
             if result.localization is not None:
@@ -104,7 +104,7 @@ def evaluate(mapping: MappingResult, runs: dict[str, list[QueryResult]],
         timing = [result.latency_ms for result in results]
         query_summary: dict = {"frames": len(results), "localized": len(estimated),
                                "median_ms": float(np.median(timing)), "p95_ms": float(np.percentile(timing, 95))}
-        if world_from_map is not None:
+        if world_from_map is not None and query_truth is not None:
             query_summary["ground_truth_frames"] = sum(r.truth_in_map is not None for r in results)
             query_summary["within_10cm_10deg"] = sum(r.translation_error_m <= 0.10 and r.rotation_error_deg <= 10
                                                       for r in scored)

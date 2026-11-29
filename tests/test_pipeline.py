@@ -5,13 +5,13 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from rgbd_map_lab.dataset import Camera, Frame, associate
-from rgbd_map_lab.evaluation import GroundTruth
-from rgbd_map_lab.features import FeatureExtractor, PoseMatcher
+from rgbd_map_lab.evaluation import GroundTruth, QueryResult, evaluate
+from rgbd_map_lab.features import FeatureExtractor, Match, PoseMatcher
 from rgbd_map_lab.geometry import inverse, pose, rigid_alignment, transform_points
 from rgbd_map_lab.map_data import VisualMap
-from rgbd_map_lab.mapping import build_cloud, build_map
+from rgbd_map_lab.mapping import MappingResult, Odometry, build_cloud, build_map
 from rgbd_map_lab.pose_graph import Edge, optimize, propagate_corrections
-from rgbd_map_lab.relocalization import Localizer
+from rgbd_map_lab.relocalization import Localization, Localizer
 
 
 def test_timestamp_association_uses_each_sample_once():
@@ -79,3 +79,20 @@ def test_optical_flow_recovers_known_lateral_motion():
     estimate = PoseMatcher(camera).optical_flow(reference, moved, features, depth)
     assert estimate is not None
     assert np.allclose(estimate.ref_from_query[:3, 3], [-0.03, 0, 0], atol=0.003)
+
+
+def test_independent_query_is_scored_in_mapping_reference_frame(tmp_path: Path):
+    camera = Camera(300.0, 300.0, 160.0, 120.0, 1000.0, 320, 240)
+    trajectory = [np.array(p) for p in ([0., 0., 0.], [1., 0., 0.], [0., 1., 0.])]
+    map_truth_path = tmp_path / "map-truth.txt"
+    map_truth_path.write_text("1 5 3 2 0 0 0 1\n2 6 3 2 0 0 0 1\n3 5 4 2 0 0 0 1\n")
+    query_truth_path = tmp_path / "query-truth.txt"
+    query_truth_path.write_text("10 5 3 2 0 0 0 1\n11 6 3 2 0 0 0 1\n")
+    odometry = [Odometry(Frame(i, Path("map.png"), None), pose(np.eye(3), point), 0)
+                for i, point in enumerate(trajectory, 1)]
+    model = MappingResult(VisualMap(camera, []), odometry, [], odometry, {})
+    location = Localization(pose(np.eye(3), np.array([0.02, 0, 0])), 0, Match(np.eye(4), 50, 0.8, 0.5))
+    result = QueryResult(Frame(10, Path("other-recording.png"), None), location, 2)
+    stats, _ = evaluate(model, {"independent": [result]}, GroundTruth(map_truth_path), GroundTruth(query_truth_path))
+    assert stats["query"]["independent"]["within_10cm_10deg"] == 1
+    assert np.isclose(result.translation_error_m, 0.02)

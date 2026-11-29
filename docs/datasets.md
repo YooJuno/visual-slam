@@ -3,6 +3,7 @@
 | 이름 | 입력 | 선택 구간 |
 | --- | --- | --- |
 | TUM `freiburg1_desk` | 실제 Kinect RGB-D, 모션 캡처 | 앞 75% 지도, 뒤 25% 독립 질의 |
+| TUM `freiburg1_desk2` | 같은 책상 네 개를 별도로 촬영한 Kinect RGB-D | `desk`로 만든 지도에 `desk2`를 독립 질의 |
 | TUM `freiburg3_long_office_household` | 실제 Asus Xtion RGB-D, 모션 캡처 | 앞 82% 지도, 뒤 18% 독립 질의 |
 | TartanAir V2 `ArchVizTinyHouseNight`, `Data_easy/P000` | 합성 전방·우측, 동일 좌측 스테레오 그룹의 두 방향, 10Hz | 앞 72% 지도, 뒤 28% 독립 질의, 카메라별 실행 |
 
@@ -10,6 +11,7 @@
 
 ```bash
 python scripts/fetch_data.py desk
+python scripts/fetch_data.py desk2
 python scripts/fetch_data.py office
 python scripts/fetch_data.py tartan
 python scripts/convert_tartanair.py data/tartan-zips data/tartan --trajectory P000
@@ -24,6 +26,9 @@ rgbd-map-lab benchmark data/rgbd_dataset_freiburg1_desk --camera configs/tum-def
   --out runs/desk --map-fraction 0.75 --map-step 3 --query-step 3 --compare --media
 rgbd-map-lab benchmark data/rgbd_dataset_freiburg1_desk --camera configs/tum-default.json \
   --out runs/desk-rgb-only --map-fraction 0.75 --map-step 3 --query-step 3 --rgb-only
+rgbd-map-lab benchmark data/rgbd_dataset_freiburg1_desk --camera configs/tum-default.json \
+  --query-dataset data/rgbd_dataset_freiburg1_desk2 --shared-ground-truth \
+  --out runs/desk2-cross --map-fraction 0.75 --map-step 3 --query-step 6 --media
 rgbd-map-lab benchmark data/rgbd_dataset_freiburg3_long_office_household --camera configs/tum-fr3.json \
   --out runs/office --map-fraction 0.82 --map-step 4 --query-step 6 --media
 
@@ -34,6 +39,8 @@ for view in front right; do
     --out "runs/night-$view-baseline" --map-fraction 0.72 --map-step 1 --query-step 2 --no-flow
 done
 ```
+
+`Desk2`에 대해 전체 `Desk` 지도를 비교할 때는 같은 명령에서 `--out runs/desk2-fullmap --map-fraction 1`을 사용한다. 정확도 수치에는 `Desk`와 `Desk2`의 모션 캡처가 공통 좌표계를 사용한다고 가정하고, 지도 제작 구간의 자세로만 정렬한 결과를 사용했다. [TUM Desk·Desk2 수집 설명](https://webshare.cvg.cit.tum.de/g/rgbd/dataset/)
 
 ## 데이터 및 결과 이미지 출처
 

@@ -1,6 +1,6 @@
 # RGB-D Map Lab
 
-공개 RGB-D 기록에서 **시각 오도메트리 → 3D 지도 생성 → 저장 지도의 재위치추정**을 실행하고 결과를 비교하는 인지 실험 레포입니다. 앞 구간으로 지도를 만들고, 저장 파일을 새로 열어 뒤 구간의 각 프레임을 이전 자세 없이 추정합니다. Python·OpenCV·SciPy로 동작하는 CPU 실험과 RealSense·RTAB-Map의 ROS 2 실행 절차를 담았습니다.
+공개 RGB-D 기록에서 **시각 오도메트리 → 3D 지도 생성 → 저장 지도의 재위치추정**을 실행하고 결과를 비교하는 인지 실험 레포입니다. 지도를 새로 열어 같은 기록의 후반부 또는 별도로 찍은 기록의 각 프레임을 이전 자세 없이 추정합니다. Python·OpenCV·SciPy로 동작하는 CPU 실험과 RealSense·RTAB-Map의 ROS 2 실행 절차를 담았습니다.
 
 ![TUM Desk 질의 영상과 저장 지도에서 추정한 위치가 나란히 재생된다](docs/media/desk-relocalization.gif)
 
@@ -48,6 +48,8 @@ TUM Desk에서 전체 63개 키프레임을 검사하면 47/48 프레임이 기�
 
 같은 RGB-D 지도에서 질의 깊이를 끄고 RGB만 사용한 별도 실행도 **47/48**이 기준을 통과했으며 위치오차 중앙값은 3.15cm였습니다. 데스크 기록에서의 비교이며, 새로운 RGB 카메라를 쓰려면 해당 카메라의 캘리브레이션을 입력합니다. [RGB-only 결과](docs/results/desk-rgb-only/metrics.json)
 
+**별도 촬영 재사용** · `Desk` 지도에 같은 책상 네 개를 별도로 촬영한 `Desk2`를 질의했습니다. 107장 중 81장에 자세를 반환했고 정답이 있는 106장 중 **75장**이 10cm·10° 이내였습니다. 지도에 쓴 `Desk` 구간을 75%에서 100%로 늘려 키프레임을 63개에서 76개로 추가했을 때도 이 기준의 통과 수는 75장이었습니다. [75% 지도](docs/results/desk2-cross/metrics.json), [전체 지도](docs/results/desk2-fullmap/metrics.json), [별도 촬영 GIF](docs/media/desk2-relocalization.gif)
+
 ![TUM Long Office의 색상 점군과 동일 좌표계의 키프레임·후반부 재위치추정 결과](docs/media/office-map.png)
 
 *Asus Xtion으로 촬영한 TUM Long Office. 왼쪽은 3D 색상 점군, 오른쪽은 첫 카메라의 X–Z 평면에 투영한 결과입니다.*
@@ -73,4 +75,4 @@ TUM Desk에서 전체 63개 키프레임을 검사하면 47/48 프레임이 기�
 - [맵핑부터 저장 지도 재위치추정까지](docs/pipeline.md)
 - [D435i/RealSense와 ROS 2 Jazzy에서 실시간으로 실행하는 절차](docs/realsense-ros2.md)
 
-같은 기록에서 시간으로 나눈 평가이므로 장소가 달라지는 새 세션, 실시간 D435i 처리 지연, 검출에 실패한 구간의 복구는 별도 검증 항목입니다. 실행 결과의 영상과 그림은 TUM RGB-D 및 TartanAir V2 원본 기록에서 파생됐습니다. [데이터·저자·라이선스](docs/datasets.md)
+별도 촬영 평가는 같은 사무실에서 진행한 녹화 두 개를 사용했습니다. 카메라 장착 상태에서의 D435i 처리 지연과 조명·가구가 달라진 새 세션의 지도 재사용은 별도 검증 항목입니다. 실행 결과의 영상과 그림은 TUM RGB-D 및 TartanAir V2 원본 기록에서 파생됐습니다. [데이터·저자·라이선스](docs/datasets.md)
