@@ -1,0 +1,52 @@
+{
+  "mapping": {
+    "frames": 143,
+    "tracked": 143,
+    "keyframes": 63,
+    "graph": {
+      "applied": true,
+      "evaluations": 8,
+      "weighted_cost": 0.027802732416989023,
+      "local_edges": 138,
+      "loop_edges": 16,
+      "edges": 156,
+      "flow_recoveries": 0
+    },
+    "ape_rmse_m": 0.03001809079564269,
+    "ground_truth_pairs": 143,
+    "raw_ape_rmse_m": 0.05538667577348907
+  },
+  "query": {
+    "adaptive-16": {
+      "frames": 48,
+      "localized": 47,
+      "median_ms": 79.93002099988189,
+      "p95_ms": 162.37910210027164,
+      "ground_truth_frames": 48,
+      "within_10cm_10deg": 47,
+      "translation_median_m": 0.031512998276170205,
+      "translation_rmse_m": 0.033197606700745924,
+      "rotation_median_deg": 2.1322130170697338
+    }
+  },
+  "sequence": "rgbd_dataset_freiburg1_desk",
+  "split": "tail",
+  "associated_frames": 573,
+  "map_step": 3,
+  "query_step": 3,
+  "map_fraction": 0.75,
+  "query_depth_verification": false,
+  "features": 1500,
+  "clahe": false,
+  "flow_fallback": true,
+  "opencv_threads": 2,
+  "voxel_m": 0.035,
+  "timing": {
+    "odometry_and_save_seconds": 8.075522422000176,
+    "cloud_and_save_seconds": 0.9977734209996925,
+    "cloud_vertices": 41364,
+    "reopen_index_ms": {
+      "adaptive-16": 23.869627000294713
+    }
+  }
+}

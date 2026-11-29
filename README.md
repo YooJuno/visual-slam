@@ -8,7 +8,7 @@
 
 ## 실행
 
-Python 3.11 이상이 필요합니다. 아래는 실제 Kinect 기록의 다운로드, 지도 생성, 지도 재로딩, 평가 및 결과 영상 생성까지 실행하는 예입니다.
+Python 3.11 이상이 필요합니다. Ubuntu에 가상환경 모듈이 없다면 `python3-venv` 패키지를 설치합니다. 아래는 실제 Kinect 기록의 다운로드, 지도 생성, 지도 재로딩, 평가 및 결과 영상 생성까지 실행하는 예입니다.
 
 ```bash
 git clone https://github.com/YooJuno/rgbd-map-lab.git
@@ -42,9 +42,11 @@ rgbd-map-lab localize /path/to/query_recording --map runs/site-a --out runs/site
 | TartanAir Night · 전방 | 18/83 | 1.82 → 2.68cm | 11/17 | 11/17 | 2.41cm |
 | TartanAir Night · 우측 | 18/83 | 1.04 → 0.72cm | 8/17 | 8/17 | 0.74cm |
 
-야간 두 행은 CLAHE와 광류 보조를 켠 실행입니다. 야간 APE는 지도 자세가 남은 18프레임에서만 계산했습니다. Long Office는 모든 질의에 자세를 반환했지만 위치 정확도는 기준에 미달했습니다. [실행별 JSON과 프레임별 CSV](docs/results/)
+야간 두 행은 CLAHE와 광류 보조를 켠 실행입니다. 야간 APE는 지도 자세가 남은 18프레임에서만 계산했습니다. Long Office는 질의 75장에 모두 자세를 반환했고 위치오차 중앙값은 12.89cm였습니다. [실행별 JSON과 프레임별 CSV](docs/results/)
 
 TUM Desk에서 전체 63개 키프레임을 검사하면 47/48 프레임이 기준을 통과했고 중앙값은 590.6ms였습니다. 6개 고정 후보는 45/48과 77.4ms, 최대 16개를 순차 검사하는 구성은 **47/48과 80.8ms**였습니다. Intel N150, OpenCV 2스레드에서 입력을 메모리에 읽은 뒤 특징 검출부터 자세 검증까지 측정했습니다. [Desk 원시 결과](docs/results/desk/metrics.json)
+
+같은 RGB-D 지도에서 질의 깊이를 끄고 RGB만 사용한 별도 실행도 **47/48**이 기준을 통과했으며 위치오차 중앙값은 3.15cm였습니다. 데스크 기록에서의 비교이며, 새로운 RGB 카메라를 쓰려면 해당 카메라의 캘리브레이션을 입력합니다. [RGB-only 결과](docs/results/desk-rgb-only/metrics.json)
 
 ![TUM Long Office의 색상 점군과 동일 좌표계의 키프레임·후반부 재위치추정 결과](docs/media/office-map.png)
 

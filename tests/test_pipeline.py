@@ -6,7 +6,7 @@ from scipy.spatial.transform import Rotation
 
 from rgbd_map_lab.dataset import Camera, Frame, associate
 from rgbd_map_lab.evaluation import GroundTruth
-from rgbd_map_lab.features import FeatureExtractor
+from rgbd_map_lab.features import FeatureExtractor, PoseMatcher
 from rgbd_map_lab.geometry import inverse, pose, rigid_alignment, transform_points
 from rgbd_map_lab.map_data import VisualMap
 from rgbd_map_lab.mapping import build_cloud, build_map
@@ -67,3 +67,15 @@ def test_rgbd_map_roundtrip_and_independent_pose(tmp_path: Path):
     assert np.allclose(location.world_from_camera, np.eye(4), atol=1e-3)
     blank = FeatureExtractor().extract(np.zeros_like(image), None)
     assert Localizer(saved).locate(blank) is None
+
+
+def test_optical_flow_recovers_known_lateral_motion():
+    camera = Camera(300.0, 300.0, 160.0, 120.0, 1000.0, 320, 240)
+    rng = np.random.default_rng(3)
+    reference = rng.integers(0, 256, (240, 320), dtype=np.uint8)
+    moved = cv2.warpAffine(reference, np.float32([[1, 0, 6], [0, 1, 0]]), (320, 240))
+    depth = np.full((240, 320), 1.5, np.float32)
+    features = FeatureExtractor().extract(reference, depth)
+    estimate = PoseMatcher(camera).optical_flow(reference, moved, features, depth)
+    assert estimate is not None
+    assert np.allclose(estimate.ref_from_query[:3, 3], [-0.03, 0, 0], atol=0.003)

@@ -22,6 +22,8 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 
 rgbd-map-lab benchmark data/rgbd_dataset_freiburg1_desk --camera configs/tum-default.json \
   --out runs/desk --map-fraction 0.75 --map-step 3 --query-step 3 --compare --media
+rgbd-map-lab benchmark data/rgbd_dataset_freiburg1_desk --camera configs/tum-default.json \
+  --out runs/desk-rgb-only --map-fraction 0.75 --map-step 3 --query-step 3 --rgb-only
 rgbd-map-lab benchmark data/rgbd_dataset_freiburg3_long_office_household --camera configs/tum-fr3.json \
   --out runs/office --map-fraction 0.82 --map-step 4 --query-step 6 --media
 

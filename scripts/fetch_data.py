@@ -5,6 +5,7 @@ from hashlib import file_digest
 from pathlib import Path
 import shutil
 import tarfile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from urllib.request import Request, urlopen
 
 
@@ -12,7 +13,7 @@ TUM = "https://cvg.cit.tum.de/rgbd/dataset"
 TARTAN = ("https://airlab-cloud.andrew.cmu.edu:8080/swift/v1/"
           "AUTH_ac8533a83cff4d48bc8c608ad222d330/tartanair_v2/ArchVizTinyHouseNight/Data_easy")
 SEQUENCES = {
-    "desk": ("freiburg1", "desk", "e983d6830916e66dc4a46a71368046b179b283de87769690e7aa4e0b9483530c"),
+    "desk": ("freiburg1", "desk", "e983d6830916e66dc4a46a71368046b149b283de87769690e7aa4e0b9483530c"),
     "office": ("freiburg3", "long_office_household", "c7cd8e1afb87c80e5744a356214819b110fa09b4744fa4ba0cc2382f9ba59e9c"),
 }
 TARTAN_ARCHIVES = {
@@ -25,20 +26,54 @@ TARTAN_ARCHIVES = {
 
 def fetch(url: str, destination: Path, sha256: str) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
-    source = destination
-    if not destination.exists():
-        source = destination.with_suffix(destination.suffix + ".part")
-        print(f"Downloading {destination.name}", flush=True)
-        request = Request(url, headers={"User-Agent": "rgbd-map-lab dataset fetcher"})
-        with urlopen(request, timeout=60) as response, source.open("wb") as stream:
-            shutil.copyfileobj(response, stream, length=1024 * 1024)
-    with source.open("rb") as stream:
+    if destination.exists():
+        verify(destination, sha256)
+        return
+    print(f"Downloading {destination.name}", flush=True)
+    request = Request(url, headers={"User-Agent": "rgbd-map-lab dataset fetcher"})
+    with NamedTemporaryFile(dir=destination.parent, suffix=".part", delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            with urlopen(request, timeout=60) as response:
+                shutil.copyfileobj(response, stream, length=1024 * 1024)
+            stream.close()
+            verify(temporary, sha256)
+            temporary.replace(destination)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def verify(path: Path, sha256: str) -> None:
+    with path.open("rb") as stream:
         digest = file_digest(stream, "sha256").hexdigest()
     if digest != sha256:
-        raise ValueError(f"SHA-256 mismatch on {source}, got {digest}")
-    if source != destination:
-        source.replace(destination)
-    print(f"Verified {destination}", flush=True)
+        raise ValueError(f"SHA-256 mismatch on {path}, got {digest}")
+    print(f"Verified {path}", flush=True)
+
+
+def complete_tum_tree(folder: Path) -> bool:
+    return (all((folder / name).is_file() for name in ("rgb.txt", "depth.txt", "groundtruth.txt"))
+            and all((folder / name).is_dir() for name in ("rgb", "depth")))
+
+
+def extract_tum(archive: Path, output: Path) -> None:
+    if complete_tum_tree(output):
+        print(f"Already extracted {output}")
+        return
+    if output.exists():
+        raise FileExistsError(f"Incomplete dataset directory. Choose another --out or move {output} aside.")
+    with TemporaryDirectory(dir=output.parent, prefix=f".{output.name}-") as work:
+        with tarfile.open(archive, "r:gz") as dataset:
+            dataset.extractall(work, filter="data")
+        folder = Path(work) / output.name
+        if not complete_tum_tree(folder):
+            raise ValueError(f"Expected RGB, depth and reference trajectory in {archive}")
+        try:
+            folder.rename(output)
+        except OSError:
+            if not complete_tum_tree(output):
+                raise
+    print(f"Extracted {output}")
 
 
 def main() -> None:
@@ -55,13 +90,7 @@ def main() -> None:
     name = f"rgbd_dataset_{family}_{sequence}"
     archive = args.out / "archives" / f"{name}.tgz"
     fetch(f"{TUM}/{family}/{name}.tgz", archive, digest)
-    output = args.out / name
-    if all((output / filename).is_file() for filename in ("rgb.txt", "depth.txt", "groundtruth.txt")):
-        print(f"Already extracted {output}")
-        return
-    with tarfile.open(archive, "r:gz") as dataset:
-        dataset.extractall(args.out, filter="data")
-    print(f"Extracted {output}")
+    extract_tum(archive, args.out / name)
 
 
 if __name__ == "__main__":

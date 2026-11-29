@@ -82,7 +82,7 @@ def _render_gif(path, title, mapping, points, keyframes, estimated, truth, queri
     draw = ImageDraw.Draw(background)
     draw.text((14, 10), title, font=header, fill="#182c3c")
     draw.text((14, 36), "Held-out RGB frame", font=small, fill="#43596a")
-    draw.text((366, 36), "Saved map · X–Z projection", font=small, fill="#43596a")
+    draw.text((366, 36), "Saved map · X-Z projection", font=small, fill="#43596a")
     draw.rectangle((360, 55, 665, 285), outline="#bdc9d1", fill="white")
     limits = np.vstack((np.percentile(points[:, [0, 2]], [1, 99], axis=0), keyframes[:, [0, 2]],
                         estimated[np.isfinite(estimated[:, 0])][:, [0, 2]], truth[np.isfinite(truth[:, 0])][:, [0, 2]]))
