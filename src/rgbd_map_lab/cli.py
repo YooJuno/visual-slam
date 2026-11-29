@@ -89,7 +89,7 @@ def localization_command(args) -> None:
     camera = Camera.load(args.camera) if args.camera else visual_map.camera
     frames = load_sequence(args.dataset, require_depth=False)[::args.query_step]
     rows, _ = run_queries(frames, visual_map, camera, args.candidates, args.features, not args.rgb_only,
-                          clahe=args.clahe)
+                          clahe=args.clahe, landmark_retrieval=args.landmark_retrieval)
     args.out.mkdir(parents=True, exist_ok=True)
     write_queries(args.out, {"saved-map": rows})
     print(f"Localized {sum(r.localization is not None for r in rows)}/{len(rows)} independent frames")
@@ -127,13 +127,15 @@ def benchmark_command(args) -> None:
         methods["exhaustive"] = (0, False)
     for label, (limit, early_stop) in methods.items():
         runs[label], index_times[label] = run_queries(query_frames, visual_map, query_camera,
-                                                       limit, args.features, not args.rgb_only, early_stop, args.clahe)
+                                                       limit, args.features, not args.rgb_only, early_stop, args.clahe,
+                                                       landmark_retrieval=args.landmark_retrieval)
     summary, _ = evaluate(mapping, runs, ground_truth, query_truth)
     split = "independent" if args.query_dataset else args.split
     summary.update({"sequence": args.dataset.name, "split": split, "associated_frames": len(frames),
                     "map_step": args.map_step, "query_step": args.query_step,
                     "map_fraction": args.map_fraction if split != "interleaved" else None,
                     "query_depth_verification": not args.rgb_only, "features": args.features,
+                    "retrieval_index": "landmark-orb" if args.landmark_retrieval else "all-image-orb",
                     "clahe": args.clahe, "flow_fallback": not args.no_flow,
                     "opencv_threads": args.threads, "voxel_m": args.voxel_m,
                     "timing": {**timing, "reopen_index_ms": index_times}})
@@ -179,6 +181,8 @@ def main(argv=None) -> None:
             sub.add_argument("--query-step", type=positive, default=4)
             sub.add_argument("--candidates", type=int, default=16, help="upper bound for adaptive search; 0 is exhaustive")
             sub.add_argument("--rgb-only", action="store_true", help="use no query depth for geometric verification")
+            sub.add_argument("--landmark-retrieval", action="store_true",
+                             help="rank saved-map candidates using only ORB landmarks with valid mapping depth")
         if command == "localize":
             sub.add_argument("--map", type=Path, required=True)
         if command == "benchmark":

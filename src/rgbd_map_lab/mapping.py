@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from .dataset import Camera, Frame
-from .features import FeatureExtractor, Features, PoseMatcher
+from .features import FeatureExtractor, Features, PoseMatcher, orb_signature
 from .geometry import inverse, rotation_degrees, transform_points
 from .map_data import Keyframe, VisualMap
 from .pose_graph import collect_edges, optimize, propagate_corrections
@@ -34,6 +34,7 @@ def build_map(frames: list[Frame], camera: Camera, features: int = 1500, refine:
     keyframes: list[Keyframe] = []
     keyframe_inputs: list[Frame] = []
     keyframe_observations: list[Features] = []
+    retrieval_signatures: list[np.ndarray] = []
     odometry: list[Odometry] = []
     last: Keyframe | None = None
     last_observation = None
@@ -81,10 +82,12 @@ def build_map(frames: list[Frame], camera: Camera, features: int = 1500, refine:
         keyframes.append(last)
         keyframe_inputs.append(frame)
         keyframe_observations.append(observed)
+        # Candidate retrieval uses the whole image even where stereo depth is missing.
+        retrieval_signatures.append(orb_signature(observed.descriptors))
         recent.append(last)
     if not keyframes:
         raise ValueError("Could not initialize the map from any RGB-D frame")
-    model = VisualMap(camera, keyframes)
+    model = VisualMap(camera, keyframes, np.stack(retrieval_signatures))
     refinement = {"applied": False, "flow_recoveries": flow_recoveries}
     if not refine or len(keyframes) < 3:
         return MappingResult(model, odometry, keyframe_inputs, odometry, refinement)

@@ -7,6 +7,18 @@ from .dataset import Camera
 from .geometry import inverse, pose
 
 
+# Fixed ORB bit groups form a visual-word index without a trained vocabulary.
+_WORD_BITS = np.random.default_rng(17).permutation(256)[:96].reshape(12, 8)
+_WORD_OFFSETS = np.arange(len(_WORD_BITS)) * 256
+ORB_SIGNATURE_SIZE = len(_WORD_BITS) * 256
+
+
+def orb_signature(descriptors: np.ndarray) -> np.ndarray:
+    bits = np.unpackbits(descriptors, axis=1)[:, _WORD_BITS]
+    words = (bits @ (1 << np.arange(8))) + _WORD_OFFSETS
+    return np.sqrt(np.bincount(words.ravel(), minlength=ORB_SIGNATURE_SIZE)).astype(np.float32)
+
+
 @dataclass
 class Features:
     pixels: np.ndarray

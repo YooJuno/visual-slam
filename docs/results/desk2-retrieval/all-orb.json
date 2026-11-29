@@ -1,0 +1,55 @@
+{
+  "mapping": {
+    "frames": 143,
+    "tracked": 143,
+    "keyframes": 63,
+    "graph": {
+      "applied": true,
+      "evaluations": 8,
+      "weighted_cost": 0.027802732416989023,
+      "local_edges": 138,
+      "loop_edges": 16,
+      "edges": 156,
+      "flow_recoveries": 0
+    },
+    "ape_rmse_m": 0.03001809079564269,
+    "ground_truth_pairs": 143,
+    "raw_ape_rmse_m": 0.05538667577348907
+  },
+  "query": {
+    "adaptive-16": {
+      "frames": 107,
+      "localized": 82,
+      "median_ms": 88.83657299884362,
+      "p95_ms": 234.51553489794605,
+      "ground_truth_frames": 106,
+      "within_10cm_10deg": 76,
+      "translation_median_m": 0.032590596975813096,
+      "translation_rmse_m": 0.04661120567029598,
+      "rotation_median_deg": 1.7775423829604193
+    }
+  },
+  "sequence": "rgbd_dataset_freiburg1_desk",
+  "split": "independent",
+  "associated_frames": 573,
+  "map_step": 3,
+  "query_step": 6,
+  "map_fraction": 0.75,
+  "query_depth_verification": true,
+  "features": 1500,
+  "retrieval_index": "all-image-orb",
+  "clahe": false,
+  "flow_fallback": true,
+  "opencv_threads": 2,
+  "voxel_m": 0.035,
+  "timing": {
+    "odometry_and_save_seconds": 9.440843314005178,
+    "cloud_and_save_seconds": 1.1311089689988876,
+    "cloud_vertices": 41364,
+    "reopen_index_ms": {
+      "adaptive-16": 0.8223139957408421
+    }
+  },
+  "query_sequence": "rgbd_dataset_freiburg1_desk2",
+  "shared_ground_truth": true
+}

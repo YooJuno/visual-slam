@@ -10,6 +10,8 @@
 
 [도로 주행 GIF](docs/media/road-occupancy.gif) · [2D 지도 PGM](docs/results/malaga03/occupancy.pgm) · [Nav2 지도 YAML](docs/results/malaga03/occupancy.yaml)
 
+저장 지도 후보 검색에 이미지 전체 ORB 특징을 사용하자, 지도 생성에서 제외한 도로 프레임의 자세 반환 수가 **21/52 → 52/52장**, 질의 지연 중앙값이 **112 → 19ms**로 개선됐습니다. 같은 주행에서 따로 뽑은 51장도 모두 자세를 반환했습니다. [2D 지도 위 결과 비교](docs/media/road-relocalization.png) · [평가 조건과 재현 명령](docs/road-grid.md#저장-지도-재위치추정)
+
 ## 저장 지도 재위치추정 예시
 
 ![TUM Desk 질의 영상과 저장 지도에서 추정한 위치가 나란히 재생된다](docs/media/desk-relocalization.gif)
@@ -44,6 +46,8 @@ rgbd-map-lab localize /path/to/query_recording --map runs/site-a --out runs/site
 `feature_map.npz`에는 재위치추정에 필요한 키프레임·특징·캘리브레이션이 저장됩니다. `map.ply`는 색상 3D 점군이며 `odometry.txt`와 `odometry-raw.txt`는 지도 보정 전후 궤적을 제공합니다. `metrics.json`과 `queries.csv`에서 오차, 지연, 매칭 실패를 프레임별로 확인할 수 있습니다. [좌표계·지도 형식·평가 방법](docs/pipeline.md)
 
 ## 실험 결과
+
+아래 실내·합성 기록 표와 지연 비교는 기존 3D 랜드마크 기반 검색 결과입니다. `--landmark-retrieval`로 재현할 수 있습니다. 새 기본 검색으로 별도 촬영 Desk2를 다시 평가한 수치도 함께 저장했습니다. [Desk2 검색 비교](docs/results/desk2-retrieval/)
 
 | 공개 기록 | 지도 추적 | 지도 APE RMSE 전 → 후 | 지도에서 자세 반환 | 10cm·10° 기준 | 반환 위치오차 중앙값 |
 | --- | ---: | ---: | ---: | ---: | ---: |

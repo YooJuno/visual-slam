@@ -20,17 +20,35 @@
 
 ## 저장 지도 재위치추정
 
-맵핑에서 제외한 원본 스테레오 영상 52장을 따로 변환하고 저장 지도를 재로딩해 평가했다. 맵핑을 10Hz로 유지하면 412/412 프레임을 추적하고 질의 21/52장에 자세를 반환했다. 5Hz로 낮춘 비교에서는 92/206 프레임을 추적하고 **같은 질의** 15/52장에 자세를 반환했다. 이 수치는 기하 검증을 통과한 자세 개수다. 두 비교 모두 동일한 주행 기록의 서로 다른 프레임으로 시험했다. [10Hz 지도](results/malaga03/localization-10hz.json), [5Hz 지도](results/malaga03/localization-5hz.json)
+기존 후보 검색은 스테레오 깊이가 유효한 ORB 점으로만 키프레임을 색인했다. 도로 기준 실행에서 이 방식이 놓친 31장 모두는 가까운 키프레임을 주자 기존 PnP 검증을 통과했다. 이제 키프레임에 **이미지 전체 ORB 특징의 히스토그램**을 따로 보관한다. 후보 검색에는 이 히스토그램을 쓰고, 자세 계산에는 깊이를 얻은 3D 랜드마크와 동일한 기하 검증을 사용한다. 저장 지도 파일은 3.25MB에서 3.72MB로 늘었다. 두 파일의 오도메트리 궤적과 점유지도 PGM은 각각 바이트 단위로 일치했다.
+
+![동일 2D 점유지도 위의 재위치추정 결과 비교. 기존 검색 21/52장, 전체 이미지 검색 52/52장](media/road-relocalization.png)
+
+| 지도 생성에 쓰지 않은 영상 | 3D 랜드마크 ORB | 이미지 전체 ORB | 질의 지연 중앙값, 기존 → 개선 |
+| --- | ---: | ---: | ---: |
+| Málaga 원본 인덱스 1, 17, … | 21/52 | **52/52** | 112.1 → 19.1ms |
+| Málaga 원본 인덱스 9, 25, … | 21/51 | **51/51** | 105.5 → 18.3ms |
+
+표의 분자는 최대 16개 키프레임을 검사해 자세를 반환한 질의 수다. 새 검색에서 첫 묶음의 질의 깊이를 꺼도 **52/52장**에 자세를 반환했다. 질의 지연은 Intel N150에서 OpenCV 2스레드로 프레임을 읽은 뒤부터 자세 검증까지 잰 값이다. 지도 생성, 파일 읽기, 스테레오 깊이 변환은 이 시간에서 뺐다. [두 묶음의 수치와 프레임별 로그](results/malaga03/retrieval/)
+
+두 질의 묶음은 한 번의 주행에서 지도 입력과 겹치지 않는 홀수 프레임을 뽑았다. 검색에는 타임스탬프, GPS, 직전 프레임 자세를 쓰지 않았다. 사후에 타임스탬프로 보간한 맵핑 오도메트리와 비교하면 위치 차이 중앙값은 각각 3.4cm와 4.4cm, 최대는 18.7cm와 64.6cm였다. 같은 카메라 기록에서 만든 궤적과의 일관성 수치다. 도로 재방문과 절대 위치 정확도는 별도 검증이 필요하다. 별도 세션인 실내 TUM Desk2에서는 10cm·10° 기준을 통과한 질의가 75장에서 76장으로 늘었다. [별도 촬영 비교 수치](results/desk2-retrieval/)
+
+### 같은 지도로 두 인덱스 비교
+
+아래 `runs/malaga03` 지도는 다음 절의 명령으로 생성한다. 새 코드에서는 이미지 전체 ORB 검색이 기본이며, `--landmark-retrieval`로 기존 검색을 재현할 수 있다.
 
 ```bash
 python scripts/convert_malaga.py data/archives/malaga03.zip data/malaga03-heldout-rgbd \
   --first-frame 1 --stride 16 --max-depth 35
-rgbd-map-lab benchmark data/malaga03-rgbd --camera data/malaga03-rgbd/camera.json \
-  --query-dataset data/malaga03-heldout-rgbd --map-fraction 1 --map-step 1 --query-step 1 \
-  --features 1900 --keyframe-distance 1.4 --voxel-m 0.15 --out runs/malaga03-10hz
+rgbd-map-lab localize data/malaga03-heldout-rgbd --map runs/malaga03 \
+  --query-step 1 --features 1900 --out runs/malaga03-all-image
+rgbd-map-lab localize data/malaga03-heldout-rgbd --map runs/malaga03 \
+  --query-step 1 --features 1900 --landmark-retrieval --out runs/malaga03-landmarks
+python scripts/compare_road_localization.py runs/malaga03 runs/malaga03-landmarks \
+  runs/malaga03-all-image runs/malaga03-comparison
 ```
 
-같은 비교를 5Hz로 하려면 `--map-step 2 --out runs/malaga03-5hz`로 바꾼다.
+두 번째 묶음은 다른 출력 디렉터리에서 `--first-frame 9`로 변환한다. 이전의 프레임률 비교에서는 10Hz 지도에서 412/412장을 추적했고 21/52장의 질의 자세를 반환했다. 5Hz 지도에서는 92/206장을 추적하고 15/52장의 질의 자세를 반환했다. 두 실행 모두 `benchmark --landmark-retrieval`로 재현할 수 있다. [10Hz 기준 실행](results/malaga03/localization-10hz.json), [5Hz 기준 실행](results/malaga03/localization-5hz.json)
 
 ## 2D 셀에 증거를 쌓는 방법
 

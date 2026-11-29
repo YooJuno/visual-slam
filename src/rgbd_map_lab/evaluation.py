@@ -25,9 +25,9 @@ class QueryResult:
 
 def run_queries(frames: list[Frame], visual_map: VisualMap, camera: Camera, candidates: int,
                 features: int, use_depth: bool = True, early_stop: bool = True,
-                clahe: bool = False) -> tuple[list[QueryResult], float]:
+                clahe: bool = False, *, landmark_retrieval: bool = False) -> tuple[list[QueryResult], float]:
     started = perf_counter()
-    localizer = Localizer(visual_map, query_camera=camera)
+    localizer = Localizer(visual_map, query_camera=camera, landmark_retrieval=landmark_retrieval)
     index_ms = (perf_counter() - started) * 1000
     extractor = FeatureExtractor(features, clahe, camera)
     results = []

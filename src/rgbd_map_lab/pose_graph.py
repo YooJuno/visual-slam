@@ -5,10 +5,9 @@ from scipy.optimize import least_squares
 from scipy.sparse import lil_matrix
 from scipy.spatial.transform import Rotation, Slerp
 
-from .features import Features, PoseMatcher
+from .features import Features, PoseMatcher, orb_signature
 from .geometry import inverse, rotation_degrees
 from .map_data import VisualMap
-from .relocalization import signature
 
 
 @dataclass(frozen=True)
@@ -24,7 +23,7 @@ def collect_edges(model: VisualMap, observations: list[Features]) -> tuple[list[
     matcher = PoseMatcher(model.camera)
     poses = np.stack([key.world_from_camera for key in keys])
     timestamps = np.array([key.timestamp for key in keys])
-    code = np.stack([signature(key.descriptors) for key in keys])
+    code = np.stack([orb_signature(key.descriptors) for key in keys])
     code /= np.maximum(np.linalg.norm(code, axis=1, keepdims=True), 1e-6)
     edges = []
     local, loops = 0, 0

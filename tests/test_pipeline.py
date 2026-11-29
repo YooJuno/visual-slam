@@ -6,9 +6,9 @@ from scipy.spatial.transform import Rotation
 
 from rgbd_map_lab.dataset import Camera, Frame, associate
 from rgbd_map_lab.evaluation import GroundTruth, QueryResult, evaluate
-from rgbd_map_lab.features import FeatureExtractor, Match, PoseMatcher
+from rgbd_map_lab.features import FeatureExtractor, Match, PoseMatcher, orb_signature
 from rgbd_map_lab.geometry import inverse, pose, rigid_alignment, transform_points
-from rgbd_map_lab.map_data import VisualMap
+from rgbd_map_lab.map_data import Keyframe, VisualMap
 from rgbd_map_lab.mapping import MappingResult, Odometry, build_cloud, build_map
 from rgbd_map_lab.pose_graph import Edge, optimize, propagate_corrections
 from rgbd_map_lab.relocalization import Localization, Localizer
@@ -62,11 +62,36 @@ def test_rgbd_map_roundtrip_and_independent_pose(tmp_path: Path):
     assert len(saved.keyframes) == 1
     assert len(build_cloud(mapping)[0]) > 0
     query = FeatureExtractor().extract(image, None)
+    assert np.array_equal(saved.retrieval_signatures[0], orb_signature(query.descriptors))
     location = Localizer(saved).locate(query)
     assert location is not None
     assert np.allclose(location.world_from_camera, np.eye(4), atol=1e-3)
     blank = FeatureExtractor().extract(np.zeros_like(image), None)
     assert Localizer(saved).locate(blank) is None
+
+
+def test_saved_image_index_ranks_places_independently_of_landmark_coverage(tmp_path: Path):
+    camera = Camera(300, 300, 160, 120, 1000, 320, 240)
+    rng = np.random.default_rng(12)
+    image = rng.integers(0, 256, (240, 320), dtype=np.uint8)
+    depth = np.full(image.shape, 1.5, np.float32)
+    observed = FeatureExtractor(500).extract(image, depth)
+    points, descriptors = observed.landmarks(camera)
+    shifted = pose(np.eye(3), np.array([4, 0, 0]))
+    keys = [Keyframe(1, shifted, points, descriptors), Keyframe(2, np.eye(4), points, descriptors)]
+    other = FeatureExtractor(500).extract(np.roll(image, 43, axis=1), None)
+    signatures = np.stack([orb_signature(other.descriptors), orb_signature(descriptors)])
+    original = VisualMap(camera, keys, signatures)
+    original.save(tmp_path / "indexed")
+    indexed = VisualMap.load(tmp_path / "indexed")
+    assert Localizer(indexed).locate(observed, candidates=1).keyframe_index == 1
+    assert Localizer(indexed, landmark_retrieval=True).locate(observed, candidates=1).keyframe_index == 0
+    assert np.array_equal(indexed.retrieval_signatures, signatures)
+
+    VisualMap(camera, keys).save(tmp_path / "legacy")
+    legacy = VisualMap.load(tmp_path / "legacy")
+    assert legacy.retrieval_signatures is None
+    assert Localizer(legacy).locate(observed, candidates=1).keyframe_index == 0
 
 
 def test_optical_flow_recovers_known_lateral_motion():

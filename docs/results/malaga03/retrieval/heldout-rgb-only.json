@@ -1,0 +1,33 @@
+{
+  "odometry_interpolation_window_s": 0.065,
+  "landmark_orb": {
+    "queries": 52,
+    "localized": 21,
+    "median_ms": 112.0966894995945,
+    "p95_ms": 147.31943150254665,
+    "agreement_with_interpolated_mapping_odometry": {
+      "pairs": 21,
+      "translation_median_m": 0.0308644041668872,
+      "translation_max_m": 0.45744616475231287,
+      "rotation_median_deg": 0.1283393106647396,
+      "rotation_max_deg": 2.398804312254522,
+      "within_1m_5deg": 21
+    }
+  },
+  "all_image_orb": {
+    "queries": 52,
+    "localized": 52,
+    "median_ms": 18.337772500672145,
+    "p95_ms": 43.214978998730615,
+    "agreement_with_interpolated_mapping_odometry": {
+      "pairs": 52,
+      "translation_median_m": 0.03266369523290308,
+      "translation_max_m": 0.19136394452121028,
+      "rotation_median_deg": 0.1417218543679844,
+      "rotation_max_deg": 0.601354697270074,
+      "within_1m_5deg": 52
+    }
+  },
+  "newly_localized": 31,
+  "no_longer_localized": 0
+}
