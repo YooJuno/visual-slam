@@ -1,0 +1,9 @@
+{
+  "fx": 320.0,
+  "fy": 320.0,
+  "cx": 320.0,
+  "cy": 320.0,
+  "depth_units_per_meter": 1000,
+  "width": 640,
+  "height": 640
+}

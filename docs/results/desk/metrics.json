@@ -1,0 +1,76 @@
+{
+  "mapping": {
+    "frames": 143,
+    "tracked": 143,
+    "keyframes": 63,
+    "graph": {
+      "applied": true,
+      "evaluations": 8,
+      "weighted_cost": 0.027802732416989023,
+      "local_edges": 138,
+      "loop_edges": 16,
+      "edges": 156,
+      "flow_recoveries": 0
+    },
+    "ape_rmse_m": 0.03001809079564269,
+    "ground_truth_pairs": 143,
+    "raw_ape_rmse_m": 0.05538667577348907
+  },
+  "query": {
+    "adaptive-16": {
+      "frames": 48,
+      "localized": 47,
+      "median_ms": 80.81337250018805,
+      "p95_ms": 173.43446154984576,
+      "ground_truth_frames": 48,
+      "within_10cm_10deg": 47,
+      "translation_median_m": 0.031537217061103316,
+      "translation_rmse_m": 0.03329080782002195,
+      "rotation_median_deg": 2.1322130170697338
+    },
+    "top-6": {
+      "frames": 48,
+      "localized": 45,
+      "median_ms": 77.42148299985274,
+      "p95_ms": 90.79062864987009,
+      "ground_truth_frames": 48,
+      "within_10cm_10deg": 45,
+      "translation_median_m": 0.031537217061103316,
+      "translation_rmse_m": 0.033417358887263555,
+      "rotation_median_deg": 2.1311353077031323
+    },
+    "exhaustive": {
+      "frames": 48,
+      "localized": 47,
+      "median_ms": 590.6202134999603,
+      "p95_ms": 1524.97851275034,
+      "ground_truth_frames": 48,
+      "within_10cm_10deg": 47,
+      "translation_median_m": 0.029527641904969357,
+      "translation_rmse_m": 0.03188877159589044,
+      "rotation_median_deg": 2.034404117506082
+    }
+  },
+  "sequence": "rgbd_dataset_freiburg1_desk",
+  "split": "tail",
+  "associated_frames": 573,
+  "map_step": 3,
+  "query_step": 3,
+  "map_fraction": 0.75,
+  "query_depth_verification": true,
+  "features": 1500,
+  "clahe": false,
+  "flow_fallback": true,
+  "opencv_threads": 2,
+  "voxel_m": 0.035,
+  "timing": {
+    "odometry_and_save_seconds": 8.097490556999674,
+    "cloud_and_save_seconds": 0.9934219490000942,
+    "cloud_vertices": 41364,
+    "reopen_index_ms": {
+      "adaptive-16": 23.811426000065694,
+      "top-6": 23.784627000168257,
+      "exhaustive": 23.89895600026648
+    }
+  }
+}

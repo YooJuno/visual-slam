@@ -1,0 +1,47 @@
+{
+  "mapping": {
+    "frames": 83,
+    "tracked": 3,
+    "keyframes": 3,
+    "graph": {
+      "applied": false,
+      "local_edges": 0,
+      "loop_edges": 0,
+      "edges": 2,
+      "flow_recoveries": 0
+    },
+    "ape_rmse_m": 0.00830732268602386,
+    "ground_truth_pairs": 3,
+    "raw_ape_rmse_m": 0.00830732268602386
+  },
+  "query": {
+    "adaptive-16": {
+      "frames": 17,
+      "localized": 0,
+      "median_ms": 10.580173000107607,
+      "p95_ms": 12.710147200050413,
+      "ground_truth_frames": 17,
+      "within_10cm_10deg": 0
+    }
+  },
+  "sequence": "P000-lcam_right",
+  "split": "tail",
+  "associated_frames": 116,
+  "map_step": 1,
+  "query_step": 2,
+  "map_fraction": 0.72,
+  "query_depth_verification": true,
+  "features": 1500,
+  "clahe": false,
+  "flow_fallback": false,
+  "opencv_threads": 2,
+  "voxel_m": 0.035,
+  "timing": {
+    "odometry_and_save_seconds": 2.5495377040001586,
+    "cloud_and_save_seconds": 0.06109367099998053,
+    "cloud_vertices": 14399,
+    "reopen_index_ms": {
+      "adaptive-16": 0.6027300000823743
+    }
+  }
+}

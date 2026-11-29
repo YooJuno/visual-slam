@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rgbd-map-lab"
+version = "0.1.0"
+description = "Offline RGB-D odometry, mapping and saved-map relocalization"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "opencv-python-headless>=4.8", "scipy>=1.11"]
+
+[project.optional-dependencies]
+report = ["matplotlib>=3.8", "pillow>=10"]
+test = ["pytest>=8"]
+
+[project.scripts]
+rgbd-map-lab = "rgbd_map_lab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
