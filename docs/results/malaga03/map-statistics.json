@@ -1,0 +1,66 @@
+{
+  "frames": 412,
+  "tracked": 412,
+  "keyframes": 165,
+  "estimated_travel_m": 273.8881735543972,
+  "pose_graph": {
+    "applied": true,
+    "evaluations": 41,
+    "weighted_cost": 0.015808862428922914,
+    "local_edges": 99,
+    "loop_edges": 0,
+    "edges": 172,
+    "flow_recoveries": 1
+  },
+  "odometry_and_save_seconds": 15.350510457996279,
+  "cloud_and_save_seconds": 2.0203248130055727,
+  "cloud_vertices": 461264,
+  "occupancy_grid": {
+    "frame": "grid",
+    "optical_map_from_grid": [
+      [
+        0.0026644935269047433,
+        -0.9997626875939642,
+        -0.021621696650981903,
+        0.03404530510306358
+      ],
+      [
+        0.12227818189332709,
+        0.021785253986264862,
+        -0.992256760597229,
+        1.5623974800109863
+      ],
+      [
+        0.9924922905026051,
+        -4.0292319827828216e-11,
+        0.1223072037100792,
+        -0.19258368015289307
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "camera_height_m": 1.5745898485183716,
+    "ground_fit_keyframes": 165,
+    "integrated_keyframes": 165,
+    "max_range_m": 22.0,
+    "obstacle_height_m": [
+      0.33,
+      2.2
+    ],
+    "resolution_m": 0.25,
+    "origin_xy_m": [
+      -0.25,
+      -8.75
+    ],
+    "width_cells": 783,
+    "height_cells": 523,
+    "unknown_cells": 356005,
+    "free_cells": 48163,
+    "occupied_cells": 5341
+  },
+  "occupancy_and_save_seconds": 1.6266380109955207
+}

@@ -28,8 +28,8 @@ class MappingResult:
 
 
 def build_map(frames: list[Frame], camera: Camera, features: int = 1500, refine: bool = True,
-              clahe: bool = False, use_flow: bool = True) -> MappingResult:
-    extractor = FeatureExtractor(features, clahe)
+              clahe: bool = False, use_flow: bool = True, keyframe_distance: float = 0.10) -> MappingResult:
+    extractor = FeatureExtractor(features, clahe, camera)
     matcher = PoseMatcher(camera)
     keyframes: list[Keyframe] = []
     keyframe_inputs: list[Frame] = []
@@ -75,7 +75,7 @@ def build_map(frames: list[Frame], camera: Camera, features: int = 1500, refine:
         last_observation = gray, observed
         if keyframes:
             shift = inverse(keyframes[-1].world_from_camera) @ world_from_camera
-            if (np.linalg.norm(shift[:3, 3]) < 0.10 and rotation_degrees(shift) < 9.0
+            if (np.linalg.norm(shift[:3, 3]) < keyframe_distance and rotation_degrees(shift) < 9.0
                     and frame.timestamp - keyframes[-1].timestamp < 0.9):
                 continue
         keyframes.append(last)
@@ -119,7 +119,7 @@ def build_cloud(result: MappingResult, voxel_m: float = 0.035, step: int = 6) ->
     for keyframe, frame in zip(result.visual_map.keyframes, result.keyframe_inputs, strict=True):
         depth = frame.depth_m(camera)
         samples = depth[y, x].ravel()
-        valid = (samples >= 0.25) & (samples <= 6.0)
+        valid = camera.valid_depth(samples)
         points.append(transform_points(keyframe.world_from_camera, rays[valid] * samples[valid, None]))
         rgb = frame.color(camera)[y, x, ::-1].reshape(-1, 3)
         colors.append(rgb[valid])

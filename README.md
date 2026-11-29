@@ -2,6 +2,16 @@
 
 공개 RGB-D 기록에서 **시각 오도메트리 → 3D 지도 생성 → 저장 지도의 재위치추정**을 실행하고 결과를 비교하는 인지 실험 레포입니다. 지도를 새로 열어 같은 기록의 후반부 또는 별도로 찍은 기록의 각 프레임을 이전 자세 없이 추정합니다. Python·OpenCV·SciPy로 동작하는 CPU 실험과 RealSense·RTAB-Map의 ROS 2 실행 절차를 담았습니다.
 
+## 실외 도로 2D 점유지도
+
+스페인 말라가의 회전교차로와 접근 도로 약 **270m**를 차량 스테레오 영상으로 재구성했습니다. 사용한 412프레임의 자세를 모두 추적했고, 빈 공간·장애물·미관측 영역을 **25cm 해상도**로 나눈 2D 지도를 내보냈습니다. [도로 데이터와 재현 방법](docs/road-grid.md)
+
+![Málaga 실제 도로 영상과 스테레오 깊이, 2D 점유지도](docs/media/road-occupancy.png)
+
+[도로 주행 GIF](docs/media/road-occupancy.gif) · [2D 지도 PGM](docs/results/malaga03/occupancy.pgm) · [Nav2 지도 YAML](docs/results/malaga03/occupancy.yaml)
+
+## 저장 지도 재위치추정 예시
+
 ![TUM Desk 질의 영상과 저장 지도에서 추정한 위치가 나란히 재생된다](docs/media/desk-relocalization.gif)
 
 *TUM `freiburg1_desk` 기록을 재생한 GIF. 왼쪽은 맵핑에 사용하지 않은 RGB 프레임, 오른쪽의 채워진 점은 저장 지도에서 찾은 위치, 빈 원은 평가용 모션 캡처 위치입니다.*

@@ -19,9 +19,10 @@ class Features:
 
 
 class FeatureExtractor:
-    def __init__(self, count: int = 1500, clahe: bool = False):
+    def __init__(self, count: int = 1500, clahe: bool = False, camera: Camera | None = None):
         self.detector = cv2.ORB_create(nfeatures=count, fastThreshold=12)
         self.equalizer = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8)) if clahe else None
+        self.camera = camera
 
     def grayscale(self, image: np.ndarray) -> np.ndarray:
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
@@ -35,7 +36,7 @@ class FeatureExtractor:
         if depth is not None and len(pixels):
             x, y = np.rint(pixels).astype(int).T
             z = depth[y, x]
-            valid = (z >= 0.25) & (z <= 6.0)
+            valid = self.camera.valid_depth(z) if self.camera else (z >= 0.25) & (z <= 6.0)
             # Mixed foreground/background depths near an edge are unreliable landmarks.
             for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
                 neighbor = depth[np.clip(y + dy, 0, depth.shape[0] - 1),
@@ -92,7 +93,8 @@ class PoseMatcher:
         rotation = cv2.Rodrigues(rvec)[0]
         predicted = object_points[inliers] @ rotation[2] + tvec[2, 0]
         measured = depth[inliers]
-        depth_ok = np.isnan(measured) | (np.abs(predicted - measured) <= 0.10 + 0.04 * measured)
+        tolerance = 0.10 + 0.04 * measured + self.camera.stereo_depth_uncertainty * measured ** 2
+        depth_ok = np.isnan(measured) | (np.abs(predicted - measured) <= tolerance)
         inliers = inliers[depth_ok & (predicted > 0)]
         ratio = len(inliers) / len(object_points)
         if len(inliers) < min_inliers or ratio < min_ratio:
@@ -133,7 +135,7 @@ class PoseMatcher:
         if depth is not None:
             x, y = np.rint(target).astype(int).T
             sampled = depth[y, x]
-            valid = (sampled >= 0.25) & (sampled <= 6)
+            valid = self.camera.valid_depth(sampled)
             depths[valid] = sampled[valid]
         landmarks = self.camera.lift(points[keep], features.depth[usable][keep])
         return self.solve(landmarks, target, depths, min_inliers=24, min_ratio=0.34, require_spread=0.016)

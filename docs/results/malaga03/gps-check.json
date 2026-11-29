@@ -1,0 +1,7 @@
+{
+  "common_gps_samples": 41,
+  "camera_path_sampled_m": 262.61159779352283,
+  "gps_path_sampled_m": 266.5923001653682,
+  "2d_rigid_aligned_gps_rmse_m": 7.812706541181427,
+  "range_time_s": 40.0
+}

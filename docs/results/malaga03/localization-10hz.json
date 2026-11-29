@@ -1,0 +1,46 @@
+{
+  "mapping": {
+    "frames": 412,
+    "tracked": 412,
+    "keyframes": 165,
+    "graph": {
+      "applied": true,
+      "evaluations": 41,
+      "weighted_cost": 0.015808862428922914,
+      "local_edges": 99,
+      "loop_edges": 0,
+      "edges": 172,
+      "flow_recoveries": 1
+    }
+  },
+  "query": {
+    "adaptive-16": {
+      "frames": 52,
+      "localized": 21,
+      "median_ms": 108.93992549972609,
+      "p95_ms": 136.1614751018351
+    }
+  },
+  "sequence": "malaga03-rgbd",
+  "split": "independent",
+  "associated_frames": 412,
+  "map_step": 1,
+  "query_step": 1,
+  "map_fraction": 1.0,
+  "query_depth_verification": true,
+  "features": 1900,
+  "clahe": false,
+  "flow_fallback": true,
+  "opencv_threads": 2,
+  "voxel_m": 0.15,
+  "timing": {
+    "odometry_and_save_seconds": 16.35233226100536,
+    "cloud_and_save_seconds": 2.013572052004747,
+    "cloud_vertices": 461264,
+    "reopen_index_ms": {
+      "adaptive-16": 29.928580996056553
+    }
+  },
+  "query_sequence": "malaga03-heldout-rgbd",
+  "shared_ground_truth": false
+}

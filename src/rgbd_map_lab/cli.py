@@ -51,7 +51,8 @@ def write_queries(directory: Path, runs: dict) -> None:
 def make_map(args, frames):
     camera = Camera.load(args.camera)
     started = perf_counter()
-    mapping = build_map(frames, camera, args.features, not args.no_refine, args.clahe, not args.no_flow)
+    mapping = build_map(frames, camera, args.features, not args.no_refine, args.clahe, not args.no_flow,
+                        args.keyframe_distance)
     mapping.visual_map.save(args.out)
     odometry_seconds = perf_counter() - started
     started = perf_counter()
@@ -60,13 +61,27 @@ def make_map(args, frames):
     cloud_seconds = perf_counter() - started
     write_trajectory(args.out / "odometry.txt", [(r.frame.timestamp, r.world_from_camera) for r in mapping.odometry])
     write_trajectory(args.out / "odometry-raw.txt", [(r.frame.timestamp, r.world_from_camera) for r in mapping.raw_odometry])
-    return mapping, cloud, {"odometry_and_save_seconds": odometry_seconds,
-                            "cloud_and_save_seconds": cloud_seconds, "cloud_vertices": len(cloud[0])}
+    timing = {"odometry_and_save_seconds": odometry_seconds, "cloud_and_save_seconds": cloud_seconds,
+              "cloud_vertices": len(cloud[0])}
+    if args.grid:
+        from .grid import GridOptions, build_grid, write_grid
+
+        started = perf_counter()
+        options = GridOptions(args.grid_resolution, args.grid_range, args.grid_min_height,
+                              args.grid_max_height, args.grid_camera_height)
+        grid, trajectory, metadata = build_grid(mapping, options)
+        timing["occupancy_grid"] = write_grid(args.out, grid, trajectory, metadata)
+        timing["occupancy_and_save_seconds"] = perf_counter() - started
+    return mapping, cloud, timing
 
 
 def map_command(args) -> None:
     mapping, _, timing = make_map(args, load_sequence(args.dataset)[::args.map_step])
-    print(json.dumps({"keyframes": len(mapping.visual_map.keyframes), **timing}, indent=2))
+    positions = [r.world_from_camera[:3, 3] for r in mapping.odometry if r.world_from_camera is not None]
+    travel = float(np.linalg.norm(np.diff(positions, axis=0), axis=1).sum())
+    print(json.dumps({"frames": len(mapping.odometry), "tracked": len(positions),
+                      "keyframes": len(mapping.visual_map.keyframes), "estimated_travel_m": travel,
+                      "pose_graph": mapping.refinement, **timing}, indent=2))
 
 
 def localization_command(args) -> None:
@@ -151,8 +166,15 @@ def main(argv=None) -> None:
         if command != "localize":
             sub.add_argument("--map-step", type=positive, default=3)
             sub.add_argument("--voxel-m", type=float, default=0.035)
+            sub.add_argument("--keyframe-distance", type=float, default=0.10, help="keyframe translation threshold in meters")
             sub.add_argument("--no-refine", action="store_true", help="keep the chained odometry and skip the pose graph")
             sub.add_argument("--no-flow", action="store_true", help="disable optical-flow recovery of odometry")
+            sub.add_argument("--grid", action="store_true", help="export a 2D occupancy PGM and MapServer YAML")
+            sub.add_argument("--grid-resolution", type=float, default=0.25, help="2D cell size in meters")
+            sub.add_argument("--grid-range", type=float, default=25.0, help="2D ray range from each camera in meters")
+            sub.add_argument("--grid-min-height", type=float, default=0.27, help="minimum obstacle height above ground")
+            sub.add_argument("--grid-max-height", type=float, default=2.2, help="maximum obstacle height above ground")
+            sub.add_argument("--grid-camera-height", type=float, help="manual camera height for a level optical frame")
         if command != "map":
             sub.add_argument("--query-step", type=positive, default=4)
             sub.add_argument("--candidates", type=int, default=16, help="upper bound for adaptive search; 0 is exhaustive")
@@ -176,8 +198,8 @@ def main(argv=None) -> None:
         parser.error("--query-camera and --shared-ground-truth require --query-dataset")
     fraction = getattr(args, "map_fraction", 0.5)
     if (getattr(args, "candidates", 0) < 0 or not 0 < fraction <= 1 or (fraction == 1 and not independent)
-            or not getattr(args, "voxel_m", 1) > 0):
-        parser.error("candidates must be nonnegative, voxel-m positive, and map-fraction in (0,1). "
+            or not getattr(args, "voxel_m", 1) > 0 or not getattr(args, "keyframe_distance", 1) > 0):
+        parser.error("candidates must be nonnegative, map-fraction in (0,1), and voxel/spacing sizes positive. "
                      "Independent records allow map-fraction=1.")
     cv2.setNumThreads(args.threads)
     cv2.setRNGSeed(17)

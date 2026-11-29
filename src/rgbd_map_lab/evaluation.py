@@ -29,7 +29,7 @@ def run_queries(frames: list[Frame], visual_map: VisualMap, camera: Camera, cand
     started = perf_counter()
     localizer = Localizer(visual_map, query_camera=camera)
     index_ms = (perf_counter() - started) * 1000
-    extractor = FeatureExtractor(features, clahe)
+    extractor = FeatureExtractor(features, clahe, camera)
     results = []
     for frame in frames:
         image = frame.color(camera)

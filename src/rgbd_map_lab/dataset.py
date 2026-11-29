@@ -16,10 +16,21 @@ class Camera:
     width: int
     height: int
     distortion: tuple[float, ...] = ()
+    min_depth_m: float = 0.25
+    max_depth_m: float = 6.0
+    stereo_depth_uncertainty: float = 0.0
 
     def __post_init__(self) -> None:
         if min(self.fx, self.fy, self.depth_units_per_meter, self.width, self.height) <= 0:
             raise ValueError("Focal lengths, depth scale and image size must be positive")
+        if (not 0 < self.min_depth_m < self.max_depth_m
+                or not np.isfinite(self.max_depth_m)
+                or not 0 <= self.stereo_depth_uncertainty < 1):
+            raise ValueError("Invalid depth range or stereo uncertainty")
+
+    def valid_depth(self, depth: np.ndarray) -> np.ndarray:
+        values = np.asarray(depth)
+        return (values >= self.min_depth_m) & (values <= self.max_depth_m)
 
     @classmethod
     def load(cls, path: Path) -> "Camera":
