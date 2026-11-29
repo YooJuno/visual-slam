@@ -19,6 +19,14 @@ def orb_signature(descriptors: np.ndarray) -> np.ndarray:
     return np.sqrt(np.bincount(words.ravel(), minlength=ORB_SIGNATURE_SIZE)).astype(np.float32)
 
 
+def weight_signatures(signatures: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    frequency = np.count_nonzero(signatures, axis=0)
+    weights = np.log1p(len(signatures) / (1 + frequency)).astype(np.float32)
+    weighted = signatures * weights
+    lengths = np.linalg.norm(weighted, axis=1, keepdims=True)
+    return weighted / np.maximum(lengths, 1e-6), weights
+
+
 @dataclass
 class Features:
     pixels: np.ndarray

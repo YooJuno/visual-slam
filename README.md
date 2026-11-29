@@ -1,16 +1,86 @@
 # RGB-D Map Lab
 
-공개 RGB-D 기록에서 **시각 오도메트리 → 3D 지도 생성 → 저장 지도의 재위치추정**을 실행하고 결과를 비교하는 인지 실험 레포입니다. 지도를 새로 열어 같은 기록의 후반부 또는 별도로 찍은 기록의 각 프레임을 이전 자세 없이 추정합니다. Python·OpenCV·SciPy로 동작하는 CPU 실험과 RealSense·RTAB-Map의 ROS 2 실행 절차를 담았습니다.
+공개 RGB-D와 스테레오 기록에서 **시각 오도메트리 → 루프 클로징 → 3D 점군·2D 점유지도 → 저장 지도 재위치추정**을 실험하는 인지 레포입니다. Python·OpenCV·SciPy로 CPU에서 실행합니다. 재위치추정 질의는 매번 이전 자세 없이 저장 지도에서 시작합니다.
 
-## 실외 도로 2D 점유지도
+## KITTI 장거리 도로와 루프 클로징
 
-스페인 말라가의 회전교차로와 접근 도로 약 **270m**를 차량 스테레오 영상으로 재구성했습니다. 사용한 412프레임의 자세를 모두 추적했고, 빈 공간·장애물·미관측 영역을 **25cm 해상도**로 나눈 2D 지도를 내보냈습니다. [도로 데이터와 재현 방법](docs/road-grid.md)
+KITTI Odometry `06`과 `07`은 독일 카를스루에의 실제 차량 주행입니다. 각각 1,101쌍의 정합 흑백 스테레오 영상이 있으며, 114초 동안 `06`은 약 **1.23km**, `07`은 약 **695m**를 주행합니다. 거리 계산에는 KITTI 기준 궤적을 사용했습니다. 맵핑과 루프 검출은 카메라 영상만 읽고, 기준 자세는 실행 후 평가에 사용했습니다. 같은 기준 자세를 합산하면 더 긴 `05`는 약 2.21km, `00`은 약 3.72km입니다. [KITTI Odometry 공식 데이터](https://www.cvlibs.net/datasets/kitti/eval_odometry.php)
+
+| 시퀀스 | 추적 프레임 | 검증 루프 엣지 | 재방문 시간차 중앙값 | 원시 오도메트리 RMSE | 인접 엣지만 RMSE | 루프 포함 RMSE |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [KITTI 06 · 1.23km](docs/results/kitti06/) | 1,101/1,101 | 23 | 86.0초 | 7.95m | 2.40m | **2.11m** |
+| [KITTI 07 · 695m](docs/results/kitti07/) | 1,101/1,101 | 3 | 110.2초 | 9.23m | 11.01m | **3.04m** |
+
+![KITTI 07에서 루프 적용 전후 궤적, 50cm 해상도 2D 점유지도, 루프 잔차 비교](docs/media/kitti07-loop-closure.png)
+
+`07`에서는 출발 인근으로 돌아와 약 110초 간격의 영상 대응으로 끊어져 보이던 궤적을 연결했습니다. 위 그림의 갈색은 인접 엣지만 사용한 궤적, 청록색은 루프가 포함된 궤적, 파선은 KITTI 기준입니다. 두 시퀀스 모두 검증 상대 자세에 대한 잔차 중앙값은 원시 궤적에서 06이 11.06m, 07이 25.49m였고, 보정 뒤 약 2mm였습니다. 이 잔차는 그래프 제약을 얼마나 만족했는지를 보여줍니다. 위치 정확도는 표에서 기준 궤적과 비교한 APE RMSE로 읽습니다.
+
+[KITTI 06 궤적 비교](docs/media/kitti06-loop-closure.png) · [KITTI 06 실제 재방문 GIF](docs/media/kitti06-loop-closure.gif) · [KITTI 07 실제 재방문 GIF](docs/media/kitti07-loop-closure.gif)
+
+보정된 자세로 만든 2D 점유지도는 0.5m/셀입니다. 06은 1,017×100셀, 07은 500×487셀입니다. 카메라 관측으로 만든 점유지도이며, 차선·통행 방향과 낮은 연석은 별도 모델이 필요합니다. [06 PGM](docs/results/kitti06/occupancy.pgm) · [06 YAML](docs/results/kitti06/occupancy.yaml) · [07 PGM](docs/results/kitti07/occupancy.pgm) · [07 YAML](docs/results/kitti07/occupancy.yaml)
+
+KITTI의 원본 제공자는 Andreas Geiger, Philip Lenz, Raquel Urtasun 및 KITTI 팀입니다. 결과 이미지와 GIF는 KITTI 영상과 기준 자세에 이 실험의 추정 궤적·지도·주석을 합성했습니다. KITTI 기반 파생 자료는 CC BY-NC-SA 3.0을 따릅니다. [데이터와 인용](https://www.cvlibs.net/datasets/kitti/) · [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)
+
+### 루프 검출과 평가 기준
+
+- `--loop-mode global`은 20초 이상 떨어져 있고 추정 누적 이동거리가 60m 이상인 키프레임 중 전체 영상 ORB가 비슷한 후보 최대 8개를 검사합니다. 매핑 경로의 현재 좌표 차이가 큰 후보도 찾을 수 있습니다.
+- 두 방향으로 각각 PnP를 풉니다. 방향당 인라이어 48개 이상, 인라이어 비율 40% 이상, 재투영 오차 중앙값 1.6px 이하와 화면 내 분포를 확인합니다. 두 자세를 합성한 잔차가 0.7m 및 3° 이내면 루프 엣지로 추가합니다. 한 번의 재방문에서 여러 시간 쌍이 기록될 수 있습니다.
+- 장거리 비교에서는 첫 자세를 고정한 채 전체 그래프의 회전을 먼저 구하고, 그 회전으로 위치를 초기화한 뒤 강건 손실로 두 값을 함께 보정합니다. `--loop-mode off`는 같은 오도메트리와 최적화에서 인접 엣지만 사용합니다. 두 실행을 각각 KITTI 기준에 3차원 강체 정렬한 뒤 APE RMSE를 잽니다. 스케일은 고정합니다. 기본 `local` 모드는 실내 기록에 쓴 근거리 재방문 검색입니다.
+- 스테레오 카메라 간격은 0.537m이며, 깊이는 3.5~60m에서 사용합니다. 초기 바닥으로 2D 좌표계를 잡고, 이후는 키프레임별로 바닥을 추정해 도로 경사와 높이 차이를 반영합니다.
+
+<details>
+<summary>KITTI 다운로드, 루프 비교, 2D 지도와 GIF 재현</summary>
+
+아래 [설치](#실행)를 완료하고 KITTI 데이터 사용 목적을 등록합니다. 다운로드 스크립트는 22GB 아카이브에서 지정한 시퀀스의 흑백 카메라 두 채널만 가져옵니다. 공식 `data_odometry_gray.zip`을 갖고 있으면 `--gray-zip /path/to/data_odometry_gray.zip`을 추가합니다. [KITTI 등록과 다운로드 안내](https://www.cvlibs.net/datasets/kitti/user_login.php)
+
+```bash
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+seq=06  # 07도 동일한 명령으로 실행
+python scripts/fetch_kitti_sequence.py "$seq" data/kitti-source
+python scripts/convert_kitti.py "data/kitti-source/dataset/sequences/$seq" "data/kitti-$seq-rgbd" \
+  --reference data/kitti-source/data_odometry_poses.zip
+
+for mode in off global; do
+  rgbd-map-lab map "data/kitti-$seq-rgbd" --camera "data/kitti-$seq-rgbd/camera.json" \
+    --out "runs/kitti/$seq-$mode" --map-step 1 --features 2400 --keyframe-distance 3 \
+    --voxel-m 0.25 --loop-mode "$mode" --grid --grid-resolution 0.5 \
+    --grid-range 24 --grid-min-height 0.35
+done
+
+python scripts/render_kitti_loops.py "data/kitti-$seq-rgbd" \
+  "runs/kitti/$seq-off" "runs/kitti/$seq-global" "runs/kitti/$seq-comparison"
+```
+
+</details>
+
+## Málaga 회전교차로 2D 점유지도
+
+스페인 말라가의 회전교차로와 접근 도로 약 **270m**를 차량 스테레오 영상으로 재구성했습니다. 10Hz로 뽑은 412프레임의 자세를 모두 추적했고, 빈 공간·장애물·미관측 영역을 **25cm 해상도**로 나눈 2D 지도를 내보냈습니다. 이 구간에서 검증된 루프 엣지는 0개였습니다. 맵핑 뒤 41개 GPS 샘플과 2D 강체 정렬한 경로의 RMS 차이는 7.81m였습니다. [Málaga Urban 원본 데이터](https://w3.ual.es/~jlblanco/datasets/malaga-urban-dataset/)
 
 ![Málaga 실제 도로 영상과 스테레오 깊이, 2D 점유지도](docs/media/road-occupancy.png)
 
 [도로 주행 GIF](docs/media/road-occupancy.gif) · [2D 지도 PGM](docs/results/malaga03/occupancy.pgm) · [Nav2 지도 YAML](docs/results/malaga03/occupancy.yaml)
 
-저장 지도 후보 검색에 이미지 전체 ORB 특징을 사용하자, 지도 생성에서 제외한 도로 프레임의 자세 반환 수가 **21/52 → 52/52장**, 질의 지연 중앙값이 **112 → 19ms**로 개선됐습니다. 같은 주행에서 따로 뽑은 51장도 모두 자세를 반환했습니다. [2D 지도 위 결과 비교](docs/media/road-relocalization.png) · [평가 조건과 재현 명령](docs/road-grid.md#저장-지도-재위치추정)
+저장 지도 후보 검색에 이미지 전체 ORB 특징을 사용하자, 지도 생성에서 제외한 도로 프레임의 자세 반환 수가 **21/52 → 52/52장**, 질의 지연 중앙값이 **112 → 19ms**로 개선됐습니다. 같은 주행에서 따로 뽑은 51장도 모두 자세를 반환했습니다. 이 평가는 같은 주행의 홀수 프레임을 질의했습니다. 별도 날짜의 도로 재방문 성능과 절대 위치 정확도는 추가 검증이 필요합니다. [2D 지도 위 결과 비교](docs/media/road-relocalization.png) · [프레임별 결과](docs/results/malaga03/retrieval/)
+
+<details>
+<summary>Málaga 다운로드부터 지도 재로딩까지</summary>
+
+```bash
+python scripts/fetch_data.py malaga03
+python scripts/convert_malaga.py data/archives/malaga03.zip data/malaga03-rgbd --stride 2 --max-depth 35
+python scripts/convert_malaga.py data/archives/malaga03.zip data/malaga03-heldout-rgbd \
+  --first-frame 1 --stride 16 --max-depth 35
+rgbd-map-lab map data/malaga03-rgbd --camera data/malaga03-rgbd/camera.json \
+  --out runs/malaga03 --map-step 1 --features 1900 --keyframe-distance 1.4 --voxel-m 0.15 \
+  --grid --grid-resolution 0.25 --grid-range 22 --grid-min-height 0.33
+rgbd-map-lab localize data/malaga03-heldout-rgbd --map runs/malaga03 \
+  --out runs/malaga03-query --query-step 1 --features 1900
+```
+
+같은 지도에서 비교하려면 `localize`에 `--landmark-retrieval`을, 질의 깊이를 끄려면 `--rgb-only`를 추가합니다. 두 번째 질의 묶음은 `--first-frame 9`로 별도 변환합니다.
+
+</details>
 
 ## 저장 지도 재위치추정 예시
 
@@ -43,7 +113,21 @@ rgbd-map-lab map /path/to/mapping_recording --camera configs/my-camera.json --ou
 rgbd-map-lab localize /path/to/query_recording --map runs/site-a --out runs/site-a-queries
 ```
 
-`feature_map.npz`에는 재위치추정에 필요한 키프레임·특징·캘리브레이션이 저장됩니다. `map.ply`는 색상 3D 점군이며 `odometry.txt`와 `odometry-raw.txt`는 지도 보정 전후 궤적을 제공합니다. `metrics.json`과 `queries.csv`에서 오차, 지연, 매칭 실패를 프레임별로 확인할 수 있습니다. [좌표계·지도 형식·평가 방법](docs/pipeline.md)
+## 인지 파이프라인과 출력 파일
+
+1. **입력** · `rgb.txt`와 `depth.txt`의 RGB·정합 깊이를 20ms 이내에서 일대일로 연결합니다. 정합 스테레오는 StereoSGBM 시차와 캘리브레이션으로 등록 깊이를 만듭니다.
+2. **오도메트리** · 기준 영상 ORB 점을 깊이로 역투영하고, 다음 영상의 2D 대응점과 PnP-RANSAC으로 상대 자세를 계산합니다. 인라이어 수·영상 내 분포·재투영 오차를 확인하고, 깊이가 있으면 예측 깊이와 비교합니다. 직전 프레임에서 실패하면 최근 키프레임과 짧은 양방향 광류 추적을 확인합니다.
+3. **루프와 지도** · 이동 거리·각도·경과 시간으로 고른 키프레임에 인접 엣지와 검증된 재방문 엣지를 연결합니다. 첫 자세를 고정하고 포즈 그래프를 보정합니다. 보정한 자세로 3D 점군을 쌓고, 바닥까지 이어지는 광선과 반복 관측한 높이별 장애물을 2D 셀에 누적합니다.
+4. **저장 지도에서 위치 찾기** · 각 질의의 이미지 전체 ORB 히스토그램으로 후보 키프레임을 고릅니다. 깊이가 있는 지도 랜드마크로만 자세를 계산합니다. 질의 깊이는 추가 검증에 사용하며 `--rgb-only`로 끌 수 있습니다.
+
+| 출력 | 확인할 것 |
+| --- | --- |
+| `feature_map.npz` | 캘리브레이션, 키프레임 자세, 3D 랜드마크, 후보 검색용 ORB 히스토그램. `localize --map`으로 다시 엽니다. |
+| `odometry-raw.txt`, `odometry.txt` | 첫 RGB 카메라 optical 좌표계에서 보정 전·후의 미터 단위 자세. X는 오른쪽, Y는 아래, Z는 전방입니다. |
+| `loop-closures.json` | 검증된 재방문 시각 쌍, 인라이어 수, 루프 제약의 보정 전·후 위치 잔차. |
+| `map.ply`, `occupancy.pgm`, `occupancy.yaml` | 3D 점군과 Nav2 MapServer용 2D 점유지도. 흰색은 빈 공간, 검은색은 점유, 회색은 미관측입니다. |
+| `occupancy.json` | optical 지도와 `grid` 사이 4×4 변환, 셀 크기, 원점, 관측 요약. `grid`의 X는 첫 카메라 전방, Y는 왼쪽입니다. |
+| `metrics.json`, `queries.csv` | 오차, 지연, 질의별 자세 반환과 매칭 실패. |
 
 ## 실험 결과
 
@@ -74,7 +158,13 @@ TUM Desk에서 전체 63개 키프레임을 검사하면 47/48 프레임이 기�
 
 [Desk 점군](docs/media/desk-map.png) · [Long Office GIF](docs/media/office-relocalization.gif) · [야간 전방 GIF](docs/media/night-front-relocalization.gif) · [야간 우측 GIF](docs/media/night-right-relocalization.gif)
 
-## 구현과 폴더
+## RealSense와 ROS 2 연결
+
+D435i에서는 ROS 2 Jazzy에서 RGB·정렬 깊이·`camera_info`가 같은 해상도와 시간 기준으로 들어오는지 확인합니다. `mkdir -p maps`로 저장 경로를 준비하고 `bash scripts/rtabmap_perception.sh map "$PWD/maps/site-a.db"`로 맵핑합니다. 정상 종료한 뒤 `bash scripts/rtabmap_perception.sh localize "$PWD/maps/site-a.db"`로 지도를 다시 엽니다. RTAB-Map이 `map → odom`을, 시각 오도메트리가 `odom → camera_link`를 발행합니다. 이 흐름의 D435i 실측은 남아 있습니다. [카메라·IMU 실행 명령](docs/realsense-ros2.md)
+
+`occupancy.pgm`과 `occupancy.yaml`은 한 폴더에 두고 `nav2_map_server`에 `yaml_filename`과 `frame_id:=grid`를 넘깁니다. 이 레포는 셀 값과 파일 방향을 테스트했습니다. Isaac ROS에는 D435i 스테레오의 cuVSLAM·cuVGL 지도 생성과 초기 위치 추정 경로가 있습니다. [Nav2 MapServer](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/core_servers/map_server/configuring_map_server/) · [Isaac ROS D435i 워크플로](https://nvidia-isaac-ros.github.io/v/release-5.1/concepts/visual_global_localization/tutorials/tutorial_map_creation.html)
+
+## 폴더
 
 | 경로 | 내용 |
 | --- | --- |
@@ -85,8 +175,4 @@ TUM Desk에서 전체 63개 키프레임을 검사하면 47/48 프레임이 기�
 | `docs/results/` | 실행별 수치와 프레임별 결과 CSV |
 | `tests/` | 시간 정합, 강체 정렬, 그래프 보정, 지도 저장·재로딩 및 매칭 실패 검사 |
 
-- [공개 데이터와 전체 재현 명령](docs/datasets.md)
-- [맵핑부터 저장 지도 재위치추정까지](docs/pipeline.md)
-- [D435i/RealSense와 ROS 2 Jazzy에서 실시간으로 실행하는 절차](docs/realsense-ros2.md)
-
-별도 촬영 평가는 같은 사무실에서 진행한 녹화 두 개를 사용했습니다. 카메라 장착 상태에서의 D435i 처리 지연과 조명·가구가 달라진 새 세션의 지도 재사용은 별도 검증 항목입니다. 실행 결과의 영상과 그림은 TUM RGB-D 및 TartanAir V2 원본 기록에서 파생됐습니다. [데이터·저자·라이선스](docs/datasets.md)
+별도 촬영 평가는 같은 사무실에서 진행한 녹화 두 개를 사용했습니다. 조명·가구가 달라진 세션의 지도 재사용과 센서 실시간 지연은 별도 검증 항목입니다. [데이터 상세와 인용](docs/datasets.md)

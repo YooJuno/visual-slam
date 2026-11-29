@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .dataset import Camera
-from .features import Features, Match, PoseMatcher, orb_signature
+from .features import Features, Match, PoseMatcher, orb_signature, weight_signatures
 from .map_data import VisualMap
 
 
@@ -22,10 +22,7 @@ class Localizer:
         vectors = visual_map.retrieval_signatures
         if landmark_retrieval or vectors is None:
             vectors = np.stack([orb_signature(k.descriptors) for k in visual_map.keyframes])
-        frequency = np.count_nonzero(vectors, axis=0)
-        self.weights = np.log1p(len(vectors) / (1 + frequency)).astype(np.float32)
-        vectors = vectors * self.weights
-        self.vectors = vectors / np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-6)
+        self.vectors, self.weights = weight_signatures(vectors)
 
     def locate(self, query: Features, candidates: int = 16, early_stop: bool = True) -> Localization | None:
         if len(query.descriptors) < 22:

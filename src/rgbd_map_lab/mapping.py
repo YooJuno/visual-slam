@@ -1,5 +1,5 @@
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -8,7 +8,7 @@ from .dataset import Camera, Frame
 from .features import FeatureExtractor, Features, PoseMatcher, orb_signature
 from .geometry import inverse, rotation_degrees, transform_points
 from .map_data import Keyframe, VisualMap
-from .pose_graph import collect_edges, optimize, propagate_corrections
+from .pose_graph import collect_edges, describe_loops, optimize, propagate_corrections
 
 
 @dataclass
@@ -25,10 +25,12 @@ class MappingResult:
     keyframe_inputs: list[Frame]
     raw_odometry: list[Odometry]
     refinement: dict
+    loop_closures: list[dict] = field(default_factory=list)
 
 
 def build_map(frames: list[Frame], camera: Camera, features: int = 1500, refine: bool = True,
-              clahe: bool = False, use_flow: bool = True, keyframe_distance: float = 0.10) -> MappingResult:
+              clahe: bool = False, use_flow: bool = True, keyframe_distance: float = 0.10,
+              loop_mode: str = "local") -> MappingResult:
     extractor = FeatureExtractor(features, clahe, camera)
     matcher = PoseMatcher(camera)
     keyframes: list[Keyframe] = []
@@ -92,24 +94,26 @@ def build_map(frames: list[Frame], camera: Camera, features: int = 1500, refine:
     if not refine or len(keyframes) < 3:
         return MappingResult(model, odometry, keyframe_inputs, odometry, refinement)
 
-    edges, counts = collect_edges(model, keyframe_observations)
+    edges, counts = collect_edges(model, keyframe_observations, loop_mode)
     initial = np.stack([key.world_from_camera for key in keyframes])
-    optimized, refinement = optimize(initial, edges)
+    optimized, refinement = optimize(initial, edges, initialize=loop_mode != "local")
     refinement.update(counts)
     refinement["flow_recoveries"] = flow_recoveries
+    key_times = np.array([key.timestamp for key in keyframes])
+    closures = describe_loops(edges, key_times, initial, optimized)
     if not refinement["applied"]:
-        return MappingResult(model, odometry, keyframe_inputs, odometry, refinement)
+        return MappingResult(model, odometry, keyframe_inputs, odometry, refinement, closures)
 
     valid = [row for row in odometry if row.world_from_camera is not None]
     corrected = propagate_corrections(np.array([r.frame.timestamp for r in valid]),
                                        np.stack([r.world_from_camera for r in valid]),
-                                       np.array([key.timestamp for key in keyframes]), initial, optimized)
+                                       key_times, initial, optimized)
     corrected = iter(corrected)
     refined_odometry = [Odometry(row.frame, next(corrected) if row.world_from_camera is not None else None, row.inliers)
                         for row in odometry]
     for key, estimate in zip(keyframes, optimized, strict=True):
         key.world_from_camera = estimate
-    return MappingResult(model, refined_odometry, keyframe_inputs, odometry, refinement)
+    return MappingResult(model, refined_odometry, keyframe_inputs, odometry, refinement, closures)
 
 
 def build_cloud(result: MappingResult, voxel_m: float = 0.035, step: int = 6) -> tuple[np.ndarray, np.ndarray]:

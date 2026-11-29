@@ -10,7 +10,7 @@ from rgbd_map_lab.features import FeatureExtractor, Match, PoseMatcher, orb_sign
 from rgbd_map_lab.geometry import inverse, pose, rigid_alignment, transform_points
 from rgbd_map_lab.map_data import Keyframe, VisualMap
 from rgbd_map_lab.mapping import MappingResult, Odometry, build_cloud, build_map
-from rgbd_map_lab.pose_graph import Edge, optimize, propagate_corrections
+from rgbd_map_lab.pose_graph import Edge, collect_edges, describe_loops, optimize, propagate_corrections
 from rgbd_map_lab.relocalization import Localization, Localizer
 
 
@@ -45,6 +45,40 @@ def test_relative_graph_moves_drifted_keyframes_toward_loop():
     assert abs(refined[2, 0, 3] - 2) < abs(initial[2, 0, 3] - 2)
     times = np.arange(3, dtype=float)
     assert np.allclose(propagate_corrections(times, initial, times, initial, refined), refined)
+
+
+def test_global_loop_can_find_a_revisit_outside_the_odometry_search_radius():
+    camera = Camera(300, 300, 160, 120, 1000, 320, 240)
+    rng = np.random.default_rng(22)
+    image = rng.integers(0, 256, (240, 320), dtype=np.uint8)
+    y, x = np.indices(image.shape)
+    depth = (1 + (x + y * y / 160) / 1000).astype(np.float32)
+    observed = FeatureExtractor(500).extract(image, depth)
+    points, descriptors = observed.landmarks(camera)
+    timestamps = np.array([0.0, 80.0])
+    poses = np.stack([np.eye(4), pose(np.eye(3), np.array([80, 0, 0]))])
+    keys = [Keyframe(stamp, transform, points, descriptors)
+            for stamp, transform in zip(timestamps, poses, strict=True)]
+    model = VisualMap(camera, keys)
+    assert collect_edges(model, [observed, observed], "off")[1]["loop_edges"] == 0
+    edges, stats = collect_edges(model, [observed, observed], "global")
+    assert stats["loop_edges"] == 1
+    records = describe_loops(edges, timestamps, poses, np.stack([np.eye(4), np.eye(4)]))
+    assert records[0]["raw_translation_residual_m"] > 79
+    assert records[0]["optimized_translation_residual_m"] < 1e-3
+
+
+def test_anchored_graph_initialization_recovers_relative_rotations_and_translations():
+    angles = [18, 45, -20, 35]
+    coordinates = [[5, 1, 2], [7, -1, 1], [4, -2, 1], [5, 1, 3]]
+    expected = np.stack([pose(Rotation.from_euler("y", angle, degrees=True).as_matrix(), np.array(xyz))
+                         for angle, xyz in zip(angles, coordinates, strict=True)])
+    initial = np.repeat(expected[:1], len(expected), axis=0)
+    links = [(0, 1), (1, 2), (2, 3), (0, 3)]
+    edges = [Edge(i, j, inverse(expected[i]) @ expected[j], 1.0) for i, j in links]
+    optimized, stats = optimize(initial, edges, initialize=True)
+    assert stats["applied"]
+    assert np.allclose(optimized, expected, atol=1e-6)
 
 
 def test_rgbd_map_roundtrip_and_independent_pose(tmp_path: Path):

@@ -2,10 +2,11 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.optimize import least_squares
-from scipy.sparse import lil_matrix
+from scipy.sparse import coo_matrix, lil_matrix
+from scipy.sparse.linalg import spsolve
 from scipy.spatial.transform import Rotation, Slerp
 
-from .features import Features, PoseMatcher, orb_signature
+from .features import Features, PoseMatcher, orb_signature, weight_signatures
 from .geometry import inverse, rotation_degrees
 from .map_data import VisualMap
 
@@ -16,15 +17,17 @@ class Edge:
     query: int
     reference_from_query: np.ndarray
     weight: float
+    loop_inliers: int = 0
 
 
-def collect_edges(model: VisualMap, observations: list[Features]) -> tuple[list[Edge], dict]:
+def collect_edges(model: VisualMap, observations: list[Features], loop_mode: str = "local") -> tuple[list[Edge], dict]:
     keys = model.keyframes
     matcher = PoseMatcher(model.camera)
     poses = np.stack([key.world_from_camera for key in keys])
     timestamps = np.array([key.timestamp for key in keys])
-    code = np.stack([orb_signature(key.descriptors) for key in keys])
-    code /= np.maximum(np.linalg.norm(code, axis=1, keepdims=True), 1e-6)
+    if loop_mode == "local":
+        code = np.stack([orb_signature(key.descriptors) for key in keys])
+        code /= np.maximum(np.linalg.norm(code, axis=1, keepdims=True), 1e-6)
     edges = []
     local, loops = 0, 0
     for j in range(1, len(keys)):
@@ -42,7 +45,7 @@ def collect_edges(model: VisualMap, observations: list[Features]) -> tuple[list[
             if i == j - 1:
                 edges.append(Edge(i, j, relative, 0.55))
 
-        if j < 5:
+        if loop_mode != "local" or j < 5:
             continue
         earlier = np.arange(j - 3)
         nearby = np.linalg.norm(poses[earlier, :3, 3] - poses[j, :3, 3], axis=1) < 1.15
@@ -59,15 +62,109 @@ def collect_edges(model: VisualMap, observations: list[Features]) -> tuple[list[
             consistency = inverse(poses[j]) @ poses[i] @ match.ref_from_query
             if np.linalg.norm(consistency[:3, 3]) > 0.50 or rotation_degrees(consistency) > 21.0:
                 continue
-            edges.append(Edge(int(i), j, match.ref_from_query, 1.6))
+            edges.append(Edge(int(i), j, match.ref_from_query, 1.6, match.inliers))
             loops += 1
             accepted.append(i)
             if len(accepted) == 2:
                 break
-    return edges, {"local_edges": local, "loop_edges": loops, "edges": len(edges)}
+    if loop_mode == "global":
+        closures = find_global_loops(model, observations, matcher, poses, timestamps)
+        edges.extend(closures)
+        loops = len(closures)
+    return edges, {"local_edges": local, "loop_edges": loops, "edges": len(edges), "loop_mode": loop_mode}
 
 
-def optimize(initial: np.ndarray, edges: list[Edge]) -> tuple[np.ndarray, dict]:
+def find_global_loops(model: VisualMap, observations: list[Features], matcher: PoseMatcher,
+                      poses: np.ndarray, timestamps: np.ndarray) -> list[Edge]:
+    keys = model.keyframes
+    signatures = model.retrieval_signatures
+    if signatures is None:
+        signatures = np.stack([orb_signature(observed.descriptors) for observed in observations])
+    code, _ = weight_signatures(signatures)
+    travel = np.r_[0, np.cumsum(np.linalg.norm(np.diff(poses[:, :3, 3], axis=0), axis=1))]
+    closures = []
+    for j in range(1, len(keys)):
+        earlier = np.flatnonzero((timestamps[j] - timestamps[:j] >= 20) & (travel[j] - travel[:j] >= 60))
+        if not len(earlier) or (closures and timestamps[j] - timestamps[closures[-1].query] < 1):
+            continue
+        scores = code[earlier] @ code[j]
+        for i in earlier[np.argsort(-scores, kind="stable")[:8]]:
+            forward = matcher.estimate(keys[i].points, keys[i].descriptors, observations[j],
+                                       min_inliers=48, min_ratio=0.40, require_spread=0.055)
+            if forward is None or forward.reprojection_px > 1.6:
+                continue
+            relative = forward.ref_from_query
+            if np.linalg.norm(relative[:3, 3]) > 10 or rotation_degrees(relative) > 30:
+                continue
+            reverse = matcher.estimate(keys[j].points, keys[j].descriptors, observations[i],
+                                       min_inliers=48, min_ratio=0.40, require_spread=0.055)
+            if reverse is None or reverse.reprojection_px > 1.6:
+                continue
+            agreement = relative @ reverse.ref_from_query
+            if np.linalg.norm(agreement[:3, 3]) > 0.7 or rotation_degrees(agreement) > 3:
+                continue
+            inliers = min(forward.inliers, reverse.inliers)
+            closures.append(Edge(int(i), j, relative, 3.0, inliers))
+            break
+    return closures
+
+
+def describe_loops(edges: list[Edge], timestamps: np.ndarray, raw: np.ndarray, optimized: np.ndarray) -> list[dict]:
+    records = []
+    for edge in edges:
+        if not edge.loop_inliers:
+            continue
+        i, j = edge.reference, edge.query
+        observed = edge.reference_from_query
+        raw_error = inverse(observed) @ inverse(raw[i]) @ raw[j]
+        optimized_error = inverse(observed) @ inverse(optimized[i]) @ optimized[j]
+        records.append({"reference_timestamp_s": float(timestamps[i]), "query_timestamp_s": float(timestamps[j]),
+                        "inliers": edge.loop_inliers, "verified_translation_m": float(np.linalg.norm(observed[:3, 3])),
+                        "raw_translation_residual_m": float(np.linalg.norm(raw_error[:3, 3])),
+                        "optimized_translation_residual_m": float(np.linalg.norm(optimized_error[:3, 3]))})
+    return records
+
+
+def solve_anchored(constraints, measurements: np.ndarray, anchor: np.ndarray) -> np.ndarray:
+    fixed = len(anchor)
+    remaining = constraints[:, fixed:]
+    target = measurements - constraints[:, :fixed] @ anchor
+    solution = spsolve((remaining.T @ remaining).tocsc(), remaining.T @ target)
+    return np.vstack((anchor, solution))
+
+
+def initialize_poses(initial: np.ndarray, left: np.ndarray, right: np.ndarray,
+                     observations: np.ndarray, weights: np.ndarray) -> np.ndarray:
+    """Distribute long-range constraints using rotation averaging, then solve translations."""
+    axes = np.arange(3)
+    shape = (len(left), 3, 3)
+    rows = np.broadcast_to(3 * np.arange(len(left))[:, None, None] + axes[None, :, None], shape).ravel()
+    left_cols = np.broadcast_to(3 * left[:, None, None] + axes[None, None, :], shape).ravel()
+    right_cols = np.broadcast_to(3 * right[:, None, None] + axes[None, None, :], shape).ravel()
+    weight = weights[:, None, None]
+    left_block = -observations[:, :3, :3].transpose(0, 2, 1) * weight
+    right_block = np.eye(3)[None] * weight
+    rotation_system = coo_matrix((np.r_[left_block.ravel(), right_block.ravel()],
+                                  (np.tile(rows, 2), np.r_[left_cols, right_cols])),
+                                 shape=(3 * len(left), 3 * len(initial))).tocsc()
+    rotation_rows = solve_anchored(rotation_system, np.zeros((3 * len(left), 3)), initial[0, :3, :3].T)
+    relaxed = rotation_rows.reshape(-1, 3, 3).transpose(0, 2, 1)
+    u, _, vt = np.linalg.svd(relaxed)
+    u[:, :, -1] *= np.linalg.det(u @ vt)[:, None]
+    rotations = u @ vt
+
+    translation_system = coo_matrix((np.column_stack((-weights, weights)).ravel(),
+                                     (np.repeat(np.arange(len(left)), 2), np.column_stack((left, right)).ravel())),
+                                    shape=(len(left), len(initial))).tocsc()
+    directions = np.einsum("nij,nj->ni", rotations[left], observations[:, :3, 3])
+    translations = solve_anchored(translation_system, directions * weights[:, None], initial[:1, :3, 3])
+    result = initial.copy()
+    result[:, :3, :3] = rotations
+    result[:, :3, 3] = translations
+    return result
+
+
+def optimize(initial: np.ndarray, edges: list[Edge], *, initialize: bool = False) -> tuple[np.ndarray, dict]:
     """Minimize weighted relative pose residuals with the first pose fixed."""
     if len(initial) < 2 or len(edges) < len(initial):
         return initial.copy(), {"applied": False}
@@ -76,6 +173,8 @@ def optimize(initial: np.ndarray, edges: list[Edge]) -> tuple[np.ndarray, dict]:
     observations = np.stack([edge.reference_from_query for edge in edges])
     observed_rotation = observations[:, :3, :3].transpose(0, 2, 1)
     weights = np.array([edge.weight for edge in edges])[:, None]
+    if initialize:
+        initial = initialize_poses(initial, left, right, observations, weights[:, 0])
     initial_rotation = initial[:, :3, :3]
     initial_translation = initial[:, :3, 3]
 

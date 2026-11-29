@@ -52,7 +52,7 @@ def make_map(args, frames):
     camera = Camera.load(args.camera)
     started = perf_counter()
     mapping = build_map(frames, camera, args.features, not args.no_refine, args.clahe, not args.no_flow,
-                        args.keyframe_distance)
+                        args.keyframe_distance, args.loop_mode)
     mapping.visual_map.save(args.out)
     odometry_seconds = perf_counter() - started
     started = perf_counter()
@@ -61,6 +61,7 @@ def make_map(args, frames):
     cloud_seconds = perf_counter() - started
     write_trajectory(args.out / "odometry.txt", [(r.frame.timestamp, r.world_from_camera) for r in mapping.odometry])
     write_trajectory(args.out / "odometry-raw.txt", [(r.frame.timestamp, r.world_from_camera) for r in mapping.raw_odometry])
+    (args.out / "loop-closures.json").write_text(json.dumps(mapping.loop_closures, indent=2) + "\n")
     timing = {"odometry_and_save_seconds": odometry_seconds, "cloud_and_save_seconds": cloud_seconds,
               "cloud_vertices": len(cloud[0])}
     if args.grid:
@@ -170,6 +171,8 @@ def main(argv=None) -> None:
             sub.add_argument("--voxel-m", type=float, default=0.035)
             sub.add_argument("--keyframe-distance", type=float, default=0.10, help="keyframe translation threshold in meters")
             sub.add_argument("--no-refine", action="store_true", help="keep the chained odometry and skip the pose graph")
+            sub.add_argument("--loop-mode", choices=("local", "global", "off"), default="local",
+                             help="use nearby revisits, global visual retrieval for long routes, or local graph edges only")
             sub.add_argument("--no-flow", action="store_true", help="disable optical-flow recovery of odometry")
             sub.add_argument("--grid", action="store_true", help="export a 2D occupancy PGM and MapServer YAML")
             sub.add_argument("--grid-resolution", type=float, default=0.25, help="2D cell size in meters")

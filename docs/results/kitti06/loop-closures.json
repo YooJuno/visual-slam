@@ -1,0 +1,232 @@
+[
+  {
+    "reference_timestamp_s": 0.0,
+    "query_timestamp_s": 86.56182,
+    "inliers": 427,
+    "verified_translation_m": 1.4348021326598968,
+    "raw_translation_residual_m": 8.045572453572957,
+    "optimized_translation_residual_m": 0.00020715695453500858,
+    "reference_pose_separation_m": 1.461855888623931,
+    "revisit_gap_s": 86.56182
+  },
+  {
+    "reference_timestamp_s": 1.246636,
+    "query_timestamp_s": 87.80732,
+    "inliers": 672,
+    "verified_translation_m": 0.5829995166561294,
+    "raw_translation_residual_m": 6.530635944737525,
+    "optimized_translation_residual_m": 0.00023834546658549005,
+    "reference_pose_separation_m": 0.5333438454934396,
+    "revisit_gap_s": 86.56068400000001
+  },
+  {
+    "reference_timestamp_s": 2.806098,
+    "query_timestamp_s": 89.05295,
+    "inliers": 397,
+    "verified_translation_m": 1.203287246902978,
+    "raw_translation_residual_m": 4.791570718521059,
+    "optimized_translation_residual_m": 0.004564393771894529,
+    "reference_pose_separation_m": 1.282318277106602,
+    "revisit_gap_s": 86.24685199999999
+  },
+  {
+    "reference_timestamp_s": 4.052745,
+    "query_timestamp_s": 90.29833,
+    "inliers": 724,
+    "verified_translation_m": 0.1946885996331276,
+    "raw_translation_residual_m": 3.2341421106104002,
+    "optimized_translation_residual_m": 0.005458311383993043,
+    "reference_pose_separation_m": 0.197826119786139,
+    "revisit_gap_s": 86.245585
+  },
+  {
+    "reference_timestamp_s": 5.299899,
+    "query_timestamp_s": 91.5437,
+    "inliers": 251,
+    "verified_translation_m": 0.9191176870112326,
+    "raw_translation_residual_m": 2.177836630999194,
+    "optimized_translation_residual_m": 0.0017749606586920563,
+    "reference_pose_separation_m": 0.9106052219334959,
+    "revisit_gap_s": 86.243801
+  },
+  {
+    "reference_timestamp_s": 6.547122,
+    "query_timestamp_s": 92.78883,
+    "inliers": 138,
+    "verified_translation_m": 1.3682265133124647,
+    "raw_translation_residual_m": 2.5407497628269535,
+    "optimized_translation_residual_m": 0.0006475200337404885,
+    "reference_pose_separation_m": 1.357581350886935,
+    "revisit_gap_s": 86.241708
+  },
+  {
+    "reference_timestamp_s": 7.795143,
+    "query_timestamp_s": 94.03458,
+    "inliers": 136,
+    "verified_translation_m": 0.6734649518377543,
+    "raw_translation_residual_m": 2.866200376957955,
+    "optimized_translation_residual_m": 0.002887992754343874,
+    "reference_pose_separation_m": 0.6845702548204948,
+    "revisit_gap_s": 86.23943700000001
+  },
+  {
+    "reference_timestamp_s": 8.731123,
+    "query_timestamp_s": 95.0732,
+    "inliers": 191,
+    "verified_translation_m": 1.1079613266943256,
+    "raw_translation_residual_m": 3.5848672718092875,
+    "optimized_translation_residual_m": 0.008613432554389986,
+    "reference_pose_separation_m": 1.087565424318403,
+    "revisit_gap_s": 86.342077
+  },
+  {
+    "reference_timestamp_s": 10.60263,
+    "query_timestamp_s": 96.32058,
+    "inliers": 69,
+    "verified_translation_m": 7.894979354280073,
+    "raw_translation_residual_m": 5.094583355071085,
+    "optimized_translation_residual_m": 0.00471369084197539,
+    "reference_pose_separation_m": 7.810007661766024,
+    "revisit_gap_s": 85.71795
+  },
+  {
+    "reference_timestamp_s": 11.53863,
+    "query_timestamp_s": 97.56833,
+    "inliers": 98,
+    "verified_translation_m": 4.6445495712059195,
+    "raw_translation_residual_m": 6.853714643931244,
+    "optimized_translation_residual_m": 0.0009084329195530517,
+    "reference_pose_separation_m": 4.713401254251938,
+    "revisit_gap_s": 86.0297
+  },
+  {
+    "reference_timestamp_s": 12.47437,
+    "query_timestamp_s": 98.81383,
+    "inliers": 748,
+    "verified_translation_m": 0.35052153615631976,
+    "raw_translation_residual_m": 8.91380065214552,
+    "optimized_translation_residual_m": 0.002413900891450789,
+    "reference_pose_separation_m": 0.42597028041665935,
+    "revisit_gap_s": 86.33946
+  },
+  {
+    "reference_timestamp_s": 14.03375,
+    "query_timestamp_s": 100.0592,
+    "inliers": 395,
+    "verified_translation_m": 2.290921234476331,
+    "raw_translation_residual_m": 11.060856314395531,
+    "optimized_translation_residual_m": 0.00032142992578295445,
+    "reference_pose_separation_m": 2.3029897797860692,
+    "revisit_gap_s": 86.02545
+  },
+  {
+    "reference_timestamp_s": 15.28126,
+    "query_timestamp_s": 101.3047,
+    "inliers": 564,
+    "verified_translation_m": 0.35876924901312257,
+    "raw_translation_residual_m": 13.35011812572418,
+    "optimized_translation_residual_m": 0.0008805949267602704,
+    "reference_pose_separation_m": 0.3993754585199163,
+    "revisit_gap_s": 86.02344
+  },
+  {
+    "reference_timestamp_s": 16.52888,
+    "query_timestamp_s": 102.55,
+    "inliers": 291,
+    "verified_translation_m": 1.5070653023317073,
+    "raw_translation_residual_m": 15.50476833621261,
+    "optimized_translation_residual_m": 0.010900413987372936,
+    "reference_pose_separation_m": 1.4811356557131914,
+    "revisit_gap_s": 86.02112
+  },
+  {
+    "reference_timestamp_s": 18.08863,
+    "query_timestamp_s": 103.7954,
+    "inliers": 861,
+    "verified_translation_m": 0.06738624093756314,
+    "raw_translation_residual_m": 17.729763771305006,
+    "optimized_translation_residual_m": 0.00346646591284032,
+    "reference_pose_separation_m": 0.11119019437432638,
+    "revisit_gap_s": 85.70677
+  },
+  {
+    "reference_timestamp_s": 19.44051,
+    "query_timestamp_s": 105.0405,
+    "inliers": 361,
+    "verified_translation_m": 1.3819475768418965,
+    "raw_translation_residual_m": 19.690774832524923,
+    "optimized_translation_residual_m": 0.008479302629596409,
+    "reference_pose_separation_m": 1.349851158416007,
+    "revisit_gap_s": 85.59998999999999
+  },
+  {
+    "reference_timestamp_s": 20.79338,
+    "query_timestamp_s": 106.1831,
+    "inliers": 285,
+    "verified_translation_m": 1.0054902870458968,
+    "raw_translation_residual_m": 21.017236676457287,
+    "optimized_translation_residual_m": 0.0016371069906876295,
+    "reference_pose_separation_m": 0.9906229327776467,
+    "revisit_gap_s": 85.38972
+  },
+  {
+    "reference_timestamp_s": 22.35451,
+    "query_timestamp_s": 107.535,
+    "inliers": 400,
+    "verified_translation_m": 0.3297478402937406,
+    "raw_translation_residual_m": 22.282142327710112,
+    "optimized_translation_residual_m": 0.00011349815514562724,
+    "reference_pose_separation_m": 0.31969704382900266,
+    "revisit_gap_s": 85.18048999999999
+  },
+  {
+    "reference_timestamp_s": 23.70716,
+    "query_timestamp_s": 108.7829,
+    "inliers": 836,
+    "verified_translation_m": 0.18490621752846828,
+    "raw_translation_residual_m": 23.44259726338676,
+    "optimized_translation_residual_m": 0.003456047088249052,
+    "reference_pose_separation_m": 0.20844377920679025,
+    "revisit_gap_s": 85.07574
+  },
+  {
+    "reference_timestamp_s": 24.95576,
+    "query_timestamp_s": 110.031,
+    "inliers": 888,
+    "verified_translation_m": 0.15918928414002897,
+    "raw_translation_residual_m": 24.668711082008123,
+    "optimized_translation_residual_m": 0.005555197609816117,
+    "reference_pose_separation_m": 0.18276876050355886,
+    "revisit_gap_s": 85.07524000000001
+  },
+  {
+    "reference_timestamp_s": 26.20351,
+    "query_timestamp_s": 111.2788,
+    "inliers": 208,
+    "verified_translation_m": 0.7446111829028617,
+    "raw_translation_residual_m": 26.073837257482293,
+    "optimized_translation_residual_m": 0.0005481155121490782,
+    "reference_pose_separation_m": 0.702414359278783,
+    "revisit_gap_s": 85.07529
+  },
+  {
+    "reference_timestamp_s": 27.97139,
+    "query_timestamp_s": 112.5266,
+    "inliers": 69,
+    "verified_translation_m": 1.7566235259054999,
+    "raw_translation_residual_m": 27.420243605458644,
+    "optimized_translation_residual_m": 0.002119815543430619,
+    "reference_pose_separation_m": 1.782896885629668,
+    "revisit_gap_s": 84.55521
+  },
+  {
+    "reference_timestamp_s": 28.4909,
+    "query_timestamp_s": 113.7746,
+    "inliers": 84,
+    "verified_translation_m": 5.124684262089222,
+    "raw_translation_residual_m": 28.67121661396389,
+    "optimized_translation_residual_m": 0.0027493559346909047,
+    "reference_pose_separation_m": 5.010133257184354,
+    "revisit_gap_s": 85.28370000000001
+  }
+]
