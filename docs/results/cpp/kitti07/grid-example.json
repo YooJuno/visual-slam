@@ -1,0 +1,10 @@
+{
+    "timestamp_s": 1.0746880000000000e+02,
+    "camera_xy_m": [
+        -7.2556758491003270e+00,
+        -1.1683591896824434e-01
+    ],
+    "local_ground_fit": 1,
+    "ground_samples": 2047,
+    "obstacle_samples": 1339
+}

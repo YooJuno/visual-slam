@@ -1,0 +1,16 @@
+{
+  "frames": 788,
+  "tracked": 415,
+  "keyframes": 49,
+  "edges": 48,
+  "loop_edges": 0,
+  "flow_recoveries": 390,
+  "frontend_mean_ms": 67.9493,
+  "total_s": 56.0218,
+  "opencv": "4.6.0",
+  "dataset": "d435i-triangle",
+  "aligned_pairs": 415,
+  "raw_ape_rmse_m": 0.7523012943881097,
+  "ape_rmse_m": 0.7523012943881097,
+  "estimated_path_length_m": 8.014938045226813
+}

@@ -1,0 +1,16 @@
+{
+  "frames": 498,
+  "tracked": 498,
+  "keyframes": 137,
+  "edges": 370,
+  "loop_edges": 12,
+  "flow_recoveries": 0,
+  "frontend_mean_ms": 128.509,
+  "total_s": 156.219,
+  "opencv": "4.6.0",
+  "dataset": "tum-office",
+  "aligned_pairs": 497,
+  "raw_ape_rmse_m": 0.2634238056559391,
+  "ape_rmse_m": 0.03638006585233199,
+  "estimated_path_length_m": 22.02169611576195
+}

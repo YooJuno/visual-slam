@@ -1,0 +1,16 @@
+{
+  "frames": 661,
+  "tracked": 661,
+  "keyframes": 113,
+  "edges": 117,
+  "loop_edges": 1,
+  "flow_recoveries": 455,
+  "frontend_mean_ms": 327.447,
+  "total_s": 297.532,
+  "opencv": "4.6.0",
+  "dataset": "d435i-forward",
+  "aligned_pairs": 661,
+  "raw_ape_rmse_m": 0.34933008129255,
+  "ape_rmse_m": 0.13699731130119108,
+  "estimated_path_length_m": 21.580299197450863
+}

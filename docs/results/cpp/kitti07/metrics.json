@@ -1,0 +1,20 @@
+{
+  "sequence": "07",
+  "pairs": 1101,
+  "first_frame": 0,
+  "stride": 1,
+  "baseline_m": 0.5371506532679237,
+  "duration_s": 114.3296,
+  "median_valid_depth_fraction": 0.6732485340152551,
+  "reference_length_m": 694.6967407086909,
+  "tracked": 1101,
+  "raw_ape_rmse_m": 9.151144130638656,
+  "local_graph_ape_rmse_m": 9.27764887468391,
+  "global_loop_ape_rmse_m": 2.225980878169364,
+  "verified_loop_edges": 3,
+  "median_raw_translation_residual_m": 25.212449,
+  "median_optimized_translation_residual_m": 0.002311,
+  "median_revisit_gap_s": 110.171978,
+  "median_reference_pose_separation_m": 2.909364675925998,
+  "max_reference_pose_separation_m": 6.65655189622071
+}

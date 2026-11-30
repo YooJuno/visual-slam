@@ -1,0 +1,20 @@
+{
+  "resolution_m": 0.25,
+  "origin_xy_m": [-0.25, -9.5],
+  "width_cells": 798,
+  "height_cells": 514,
+  "ground_fit_keyframes": 120,
+  "integrated_keyframes": 120,
+  "camera_height_m": 1.56238890809,
+  "max_range_m": 24,
+  "obstacle_height_m": [0.35, 2.2],
+  "unknown_cells": 357683,
+  "free_cells": 48659,
+  "occupied_cells": 3830,
+  "optical_map_from_grid": [
+    [0.00231918528281, -0.999827049251, -0.0184524514791, 0.028829905518],
+    [0.124681748962, 0.0185976231267, -0.992022474488, 1.54992491072],
+    [0.992194075197, 0, 0.124703316494, -0.194835078493],
+    [0, 0, 0, 1]
+  ]
+}

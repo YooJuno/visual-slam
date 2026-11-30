@@ -1,0 +1,11 @@
+{
+  "frames": 412,
+  "tracked": 412,
+  "keyframes": 120,
+  "edges": 120,
+  "loop_edges": 0,
+  "flow_recoveries": 0,
+  "frontend_mean_ms": 64.7643,
+  "total_s": 56.8687,
+  "opencv": "4.6.0"
+}

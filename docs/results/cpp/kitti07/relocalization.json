@@ -1,0 +1,26 @@
+{
+  "frames": 551,
+  "tracked": 551,
+  "keyframes": 217,
+  "edges": 401,
+  "loop_edges": 4,
+  "flow_recoveries": 0,
+  "frontend_mean_ms": 148.97,
+  "total_s": 282.365,
+  "opencv": "4.6.0",
+  "dataset": "kitti-07-rgbd",
+  "aligned_pairs": 551,
+  "raw_ape_rmse_m": 3.8601609069974154,
+  "ape_rmse_m": 1.3071585956256178,
+  "estimated_path_length_m": 697.260300386693,
+  "queries": {
+    "frames": 110,
+    "localized": 110,
+    "median_ms": 74.5202,
+    "rgb_only": true,
+    "reference_pairs": 110,
+    "translation_median_m": 1.0077878042932522,
+    "translation_rmse_m": 1.2884141625488708,
+    "rotation_median_deg": 2.320059394442459
+  }
+}

@@ -1,6 +1,104 @@
 # visual-slam
 
-공개 RGB-D와 스테레오 기록에서 **시각 오도메트리 → 루프 클로징 → 3D 점군·2D 점유지도 → 저장 지도 재위치추정**을 실험하는 인지 레포입니다. Python·OpenCV·SciPy로 CPU에서 실행합니다. 재위치추정 질의는 매번 이전 자세 없이 저장 지도에서 시작합니다. [실험 과정과 그림](https://yoojuno.github.io/blog/visual-slam/)
+공개 스테레오·RGB-D 기록으로 **Feature Tracking → Visual Odometry → Loop Closure → 3D Point Cloud·2D Occupancy Grid → Visual Relocalization**을 실행합니다. 메인 C++ 경로는 OpenCV·Eigen·Ceres를 사용합니다. [Visual SLAM 글](https://yoojuno.github.io/blog/visual-slam/)
+
+## C++ 실행
+
+### 빌드
+
+```bash
+sudo apt-get install build-essential cmake libopencv-dev libeigen3-dev libceres-dev
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j2
+build/visual_slam --help
+```
+
+### KITTI Stereo
+
+기존 [KITTI 다운로드](#kitti-장거리-도로와-루프-클로징) 명령으로 rectified stereo를 준비합니다. `stereo`는 `image_0/`, `image_1/`, `times.txt`, `calib.txt`를 읽어 왼쪽 영상에 정렬된 16-bit depth를 내보냅니다. 이미 변환한 RGB-D 기록도 `map`에서 열 수 있습니다.
+
+```bash
+build/visual_slam stereo data/kitti-source/dataset/sequences/07 data/kitti07-native
+build/visual_slam map data/kitti07-native runs/cpp/kitti07-full --trace
+build/visual_slam map data/kitti07-native runs/cpp/kitti07-off --loop off
+
+# C++ 매칭 결과로 KITTI 07 전체에서 9초 구간을 선택해 GIF·MP4 생성
+python scripts/render_vslam_features.py data/kitti07-native runs/cpp/kitti07-media \
+  --native-run runs/cpp/kitti07-full --clip-seconds 9
+```
+
+### 2D Occupancy Grid
+
+저장한 feature map과 원본 depth에서 격자만 다시 생성할 수 있습니다. `--grid-example-s`는 지정 시각에 가까운 키프레임의 픽셀, 지도 좌표, 바닥 기준 높이, 분류를 CSV로 저장합니다.
+
+```bash
+build/visual_slam grid data/kitti07-native runs/cpp/kitti07-full/feature_map.yml.gz \
+  runs/cpp/kitti07-grid --grid-example-s 107.47
+build/visual_slam grid data/kitti07-native runs/cpp/kitti07-full/feature_map.yml.gz \
+  runs/cpp/kitti07-grid-25cm --grid-resolution 0.25
+python scripts/render_cpp_grid.py data/kitti07-native runs/cpp/kitti07-grid \
+  runs/cpp/kitti07-grid/grid-pipeline.png
+```
+
+![C++ 실행에서 스테레오 깊이, 바닥·장애물 분류, 단일 키프레임 관측, 누적 격자](docs/media/kitti07-cpp-grid-pipeline.png)
+
+- **한 프레임의 관측** · depth를 3D로 역투영하고 보정된 자세로 옮깁니다. 로컬 바닥 평면 기준으로 분류한 뒤, 바닥까지의 ray로 free를, 장애물의 위치로 hit를 기록합니다. 같은 프레임에서 겹치면 hit를 기록합니다.
+- **확정 규칙** · `3 × hit − free`가 −2 이하면 free입니다. hit가 2회 이상이고 점수가 +2 이상이면 occupied입니다. 그 외는 unknown으로 둡니다.
+- **KITTI 07** · 키프레임 243개에서 0.50 m 격자 496×472셀, 0.25 m 격자 989×941셀을 만들었습니다. [격자 파일과 관측 CSV](docs/results/cpp/kitti07/)
+
+### 저장 지도와 RGB-only 질의
+
+짝수 번호 영상으로 지도를 만들고 홀수 번호 영상 110장을 별도 프로세스에서 검색합니다. 질의마다 처음부터 후보를 찾습니다.
+
+```bash
+build/visual_slam map data/kitti07-native runs/cpp/kitti07-holdout --stride 2 --no-grid
+build/visual_slam localize data/kitti07-native runs/cpp/kitti07-holdout/feature_map.yml.gz \
+  runs/cpp/kitti07-query --stride 10 --offset 1 --rgb-only
+```
+
+### RealSense D435i와 RGB-D
+
+DLR **Minimal Texture Dataset**에서 `10-14/forward_backward_01.bag`과 `10-14/triangle_02.bag` 및 각 공개 `_groundtruth.txt`를 다운로드합니다. 변환 도구는 ROS 설치 없이 `rosbags`로 color·aligned depth와 CameraInfo를 읽습니다. 30 Hz의 3프레임마다 같은 이미지 타임스탬프의 한 쌍을 저장합니다. [DLR 데이터·다운로드](https://huggingface.co/datasets/vslamlab/minimal)
+
+```bash
+python -m pip install -e ".[report]"
+python -m pip install rosbags==0.11.0
+
+seq=forward_backward_01  # triangle_02도 같은 절차
+python scripts/convert_d435i_bag.py "data/d435i-source/$seq.bag" "data/$seq-rgbd" --step 3 \
+  --groundtruth "data/d435i-source/${seq}_groundtruth.txt"
+build/visual_slam map "data/$seq-rgbd" "runs/cpp/$seq" \
+  --keyframe-m 0.15 --loop-min-s 8 --loop-min-m 1 --voxel-m 0.03 --no-grid
+python scripts/evaluate_cpp.py "data/$seq-rgbd" "runs/cpp/$seq"
+```
+
+`map`은 TUM 방식의 `rgb.txt`, `depth.txt`, `camera.json`을 사용합니다. TUM 원본처럼 JSON이 없는 경우 `--camera configs/tum-fr3.json`으로 지정합니다. D435i에서는 3D `map.ply`를 내보냈습니다. KITTI와 Málaga에서는 도로 격자 `occupancy.pgm`과 `occupancy.yaml`도 생성했습니다.
+
+| 모듈 | 역할 |
+| --- | --- |
+| [dataset.cpp](cpp/src/dataset.cpp) | 시각 동기화, intrinsics, StereoSGBM, feature map 저장·로드 |
+| [tracking.cpp](cpp/src/tracking.cpp) | ORB·Hamming matching, 3D–2D PnP, depth 검증, Lucas–Kanade fallback |
+| [graph.cpp](cpp/src/graph.cpp) | ORB retrieval, 양방향 Loop 검증, 회전·위치 초기화, Ceres 최적화 |
+| [grid.cpp](cpp/src/grid.cpp) | point cloud 합성, Ground Plane Estimation, Ray Casting, PGM·YAML |
+| [main.cpp](cpp/src/main.cpp) | `stereo`·`map`·`grid`·`localize`와 프레임별 기록 |
+
+- `odometry-raw.txt`와 `odometry.txt`는 보정 전후 TUM-format 궤적입니다. `loop-closures.json`은 확인된 재방문 쌍과 잔차를 담습니다.
+- `feature_map.yml.gz`에는 보정된 키프레임 자세, depth에서 복원한 3D landmark, ORB descriptor와 검색 signature가 들어갑니다. PGM은 2D 점유 격자입니다.
+- KITTI APE는 스케일 고정 강체 정렬로 계산합니다. 기존 `data/kitti-07-rgbd`에 포함된 `groundtruth.txt`를 사용하거나, 공식 `data_odometry_poses.zip`의 `dataset/poses/07.txt`를 추출한 뒤 `stereo --reference FILE`로 변환합니다. `python scripts/evaluate_cpp.py DATASET RUN`으로 APE를 계산합니다.
+- `src/rgbd_map_lab/`에는 Python 기준 구현이 있습니다. 아래 실험은 사용한 구현과 데이터 경로를 함께 확인할 수 있습니다.
+
+### C++ 실험 결과
+
+| 데이터셋 | 추적 프레임 | Loop Edges | 결과 |
+| --- | ---: | ---: | --- |
+| [KITTI 07](docs/results/cpp/kitti07/) | 1,101/1,101 | 3 | 인접 edge만 9.28 m → Loop Closure 적용 2.23 m APE RMSE. RGB-only 홀수 프레임 질의 110/110 |
+| [D435i forward_backward_01](docs/results/cpp/d435i-forward/) | 661/661 | 1 | 34.93 → 13.70 cm APE RMSE |
+| [D435i triangle_02](docs/results/cpp/d435i-triangle/) | 415/788 | 0 | 추적된 프레임의 APE RMSE 75.23 cm |
+| [TUM Long Office](docs/results/cpp/tum-office/) | 498/498 | 12 | 26.34 → 3.64 cm APE RMSE |
+| [Málaga 03](docs/results/cpp/malaga03/) | 412/412 | 0 | 0.25 m/셀, 798×514셀 |
+| [TartanAir Night 전방](docs/results/cpp/tartan-front/) / [우측](docs/results/cpp/tartan-right/) | 30/83 / 15/83 | 0 | 동일 구간의 두 카메라를 각각 처리 |
+
+[D435i Tracking GIF](docs/media/d435i-cpp-features.gif) · [D435i RGB-D·궤적·3D 점군](docs/media/d435i-cpp-run.png) · [KITTI Loop Closure 비교](docs/media/kitti07-cpp-loop.png)
 
 ## KITTI 장거리 도로와 루프 클로징
 
@@ -8,9 +106,11 @@ KITTI Odometry `06`과 `07`은 독일 카를스루에의 실제 차량 주행입
 
 ![KITTI 07 현재 영상 한 장에 이전 청록색 점과 현재 빨간 점을 실제 특징 대응선으로 연결](docs/media/kitti07-vslam-features.gif)
 
-현재 영상 한 장에서 **청록색은 직전 프레임의 픽셀 위치, 빨간색은 현재 프레임의 픽셀 위치**입니다. 선 하나가 PnP-RANSAC과 깊이 검증을 통과한 대응 하나를 잇습니다. `accepted`는 자세 계산에 사용한 수, `shown`은 표시한 수입니다. 101.02–113.91초의 125프레임을 모두 추적했고 인라이어 수 중앙값은 720개였습니다. [13초 MP4](docs/media/kitti07-vslam-features.mp4) · [프레임별 수치](docs/results/kitti07/feature-trace.csv)
+현재 영상 한 장에서 **청록색은 직전 프레임의 픽셀 위치, 빨간색은 현재 프레임의 픽셀 위치**입니다. 선 하나가 PnP-RANSAC과 깊이 검증을 통과한 대응 하나를 잇습니다. KITTI 07 C++ 실행의 9.98–18.92초 중 87프레임을 추적했습니다. 9초 GIF에서 표시한 대응 수의 중앙값은 14쌍이며, 전체 inlier의 중앙값은 788개입니다. [9초 MP4](docs/media/kitti07-vslam-features.mp4) · [프레임별 수치](docs/results/kitti07/feature-trace.csv)
 
 - **시각 오도메트리** · 같은 시각의 정합 스테레오 좌우 시차를 미터 단위의 깊이로 환산합니다. 이전 영상의 ORB 특징을 깊이로 3D 역투영하고 현재 영상의 2D ORB 위치에 대응시킵니다. PnP-RANSAC으로 두 영상 사이의 회전과 이동을 구한 뒤 상대 자세를 이어 붙입니다. [특징점과 자세 계산 코드](src/rgbd_map_lab/features.py) · [오도메트리 코드](src/rgbd_map_lab/mapping.py)
+
+**Python 기준 실행**
 
 | 시퀀스 | 추적 프레임 | 검증 루프 엣지 | 재방문 시간차 중앙값 | 원시 오도메트리 RMSE | 인접 엣지만 RMSE | 루프 포함 RMSE |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
