@@ -56,6 +56,8 @@ python scripts/render_cpp_grid.py data/kitti07-native runs/cpp/kitti07-grid \
 - **확정 규칙** · `3 × hit − free`가 −2 이하면 free입니다. hit가 2회 이상이고 점수가 +2 이상이면 occupied입니다. 그 외는 unknown으로 둡니다.
 - **KITTI 07** · 키프레임 243개에서 0.50 m 격자 496×472셀, 0.25 m 격자 989×941셀을 만들었습니다. [격자 파일과 관측 CSV](docs/results/cpp/kitti07/)
 
+같은 그림에서 관측과 누적 결과를 따로 렌더링하려면 각각 `--panel ground` 또는 `--panel grid`를 지정합니다. [단계별 그림](https://yoojuno.github.io/blog/visual-slam/#2d-occupancy-grid)
+
 ### 저장 지도와 RGB-only 질의
 
 짝수 번호 영상으로 지도를 만들고 홀수 번호 영상 110장을 별도 프로세스에서 검색합니다. 질의마다 처음부터 후보를 찾습니다.
@@ -64,7 +66,14 @@ python scripts/render_cpp_grid.py data/kitti07-native runs/cpp/kitti07-grid \
 build/visual_slam map data/kitti07-native runs/cpp/kitti07-holdout --stride 2 --no-grid
 build/visual_slam localize data/kitti07-native runs/cpp/kitti07-holdout/feature_map.yml.gz \
   runs/cpp/kitti07-query --stride 10 --offset 1 --rgb-only
+build/visual_slam grid data/kitti07-native runs/cpp/kitti07-holdout/feature_map.yml.gz \
+  runs/cpp/kitti07-holdout-grid
+python scripts/render_cpp_relocalization.py data/kitti07-native runs/cpp/kitti07-holdout \
+  runs/cpp/kitti07-query runs/cpp/kitti07-holdout-grid runs/cpp/kitti07-query/relocalization.png \
+  --timestamp 18.82
 ```
+
+질의 110장의 추정 위치를 저장 지도의 격자 위에 표시했습니다. [KITTI 07 결과 그림](https://yoojuno.github.io/blog/visual-slam/#visual-relocalization)
 
 ### RealSense D435i와 RGB-D
 
