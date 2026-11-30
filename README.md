@@ -2,6 +2,16 @@
 
 공개 스테레오·RGB-D 기록으로 **Feature Tracking → Visual Odometry → Loop Closure → 3D Point Cloud·2D Occupancy Grid → Visual Relocalization**을 실행합니다. 메인 C++ 경로는 OpenCV·Eigen·Ceres를 사용합니다. [Visual SLAM 글](https://yoojuno.github.io/blog/visual-slam/)
 
+## SLAM Architecture
+
+| 단계 | 입력 | 출력 |
+| --- | --- | --- |
+| **Front End** | 스테레오·RGB-D 영상과 카메라 보정값 | ORB·PnP-RANSAC으로 구한 raw odometry, 키프레임, 인접·재방문 edge |
+| **Back End** | 키프레임 초기 자세와 edge의 상대 변환·가중치 | Eigen·Ceres Pose Graph 최적화로 보정한 자세 |
+| **Mapping** | 보정된 키프레임 자세와 depth | 3D Point Cloud, 2D Occupancy Grid, 저장용 feature map |
+
+`track()`이 영상 순서대로 카메라 이동을 추정합니다. 전체 기록을 처리한 뒤 `collect_edges()`에서 인접 키프레임과 재방문 후보를 영상으로 검증합니다. 검증된 loop edge를 받은 `solve_pose_graph()`가 인접 제약과 재방문 제약을 함께 풀고, 보정 자세로 지도를 만듭니다. Visual Relocalization은 저장한 feature map을 읽어 새 영상의 자세를 구합니다. [Tracking](cpp/src/tracking.cpp) · [Edge 생성과 최적화](cpp/src/graph.cpp)
+
 ## C++ 실행
 
 ### 빌드
