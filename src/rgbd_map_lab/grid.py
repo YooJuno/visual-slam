@@ -176,7 +176,7 @@ def build_grid(mapping: MappingResult, options: GridOptions) -> tuple[OccupancyG
 
 
 def write_grid(directory: Path, grid: OccupancyGrid, trajectory: np.ndarray, metadata: dict) -> dict:
-    """Write Nav2 MapServer raster + metadata and a separate annotated PNG."""
+    """Write a trinary map raster, its metadata, and an annotated PNG."""
     png = np.full(grid.cells.shape, 205, np.uint8)
     png[grid.cells == 0] = 254
     png[grid.cells == 100] = 0

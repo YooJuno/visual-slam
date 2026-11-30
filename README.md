@@ -129,7 +129,6 @@ python scripts/evaluate_cpp.py "data/$seq-rgbd" "runs/cpp/$seq"
 | [D435i triangle_02](docs/results/cpp/d435i-triangle/) | 415/788 | 0 | 추적된 프레임의 APE RMSE 75.23 cm |
 | [TUM Long Office](docs/results/cpp/tum-office/) | 498/498 | 12 | 26.34 → 3.64 cm APE RMSE |
 | [Málaga 03](docs/results/cpp/malaga03/) | 412/412 | 0 | 0.25 m/셀, 798×514셀 |
-| [TartanAir Night 전방](docs/results/cpp/tartan-front/) / [우측](docs/results/cpp/tartan-right/) | 30/83 / 15/83 | 0 | 동일 구간의 두 카메라를 각각 처리 |
 
 [D435i Tracking GIF](docs/media/d435i-cpp-features.gif) · [D435i RGB-D·궤적·3D 점군](docs/media/d435i-cpp-run.png) · [KITTI Loop Closure 비교](docs/media/kitti07-cpp-loop.png)
 
@@ -204,47 +203,13 @@ fi
 
 </details>
 
-## KITTI 07 저장 지도에서 AMCL과 Nav2 주행
-
-- **LaserScan 확대** · 빨간 점은 가상 라이다 `/scan`의 유효 측정 끝점, 옅은 빨간 선은 측정 방향, 파란 화살표는 AMCL 추정 위치와 방향입니다. 녹화한 스캔을 AMCL 자세로 지도에 투영해 로봇 주변 20m × 20m를 표시합니다. [코너 구간 12초 GIF](docs/media/kitti07-laser-scan.gif) · [전체 LaserScan MP4](docs/media/kitti07-laser-scan.mp4)
-
-![KITTI 07 지도 위의 빨간 AMCL 추정점과 확대창의 실시간 AMCL 입자 분포](docs/media/kitti07-amcl-nav2.gif)
-
-**49.49m**를 주행해 Nav2 목표에 도착했습니다. 목표 제출부터 약 **44.73초**, 시뮬레이션 기준 최종 목표 위치 오차 **0.74m**, 지도 밖이나 장애물로 인한 이동 차단 **0회**입니다. [MP4](docs/media/kitti07-amcl-nav2.mp4) · [GIF](docs/media/kitti07-amcl-nav2.gif) · [주행 수치](docs/results/kitti07/amcl-nav2-metrics.json) · [시각별 자세와 명령](docs/results/kitti07/amcl-nav2-trace.csv)
-
-- **영상 표시** · 지도에는 주행 중 실제로 받은 `/amcl_pose`를 약 1초 간격의 빨간 점으로 남깁니다. 오른쪽 확대창은 실시간 `/particle_cloud`에서 최대 120개를 고른 실제 AMCL 입자입니다. [표시에 사용한 입자 좌표](docs/results/kitti07/amcl-nav2-particles.csv.gz)
-- **지도** · 스테레오 SLAM에서 생성한 KITTI 07의 50cm 점유지도 PGM·YAML을 MapServer로 열었습니다.
-- **위치 추정** · 차동구동 시뮬레이터가 가상 라이다 `/scan`과 바이어스를 넣은 휠 `/odom`을 발행했습니다. AMCL은 약 0.63m·6° 어긋난 초기 자세에서 시작해 `map → odom`을 갱신했습니다. [Nav2 AMCL](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/others/configuring_amcl/)
-- **피드백 제어** · NavFn A*가 알려진 공간에서 경로를 계획하고 Regulated Pure Pursuit가 `/cmd_vel`을 발행했습니다. 시뮬레이터가 이 명령으로 이동하면 새 스캔이 들어오는 폐루프 구성입니다. [NavFn](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/planners_plugins/configuring_navfn/) · [Regulated Pure Pursuit](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/controller_plugins/configuring_regulated_pp/)
-- **위치 오차** · 목표 제출 이후 약 10Hz 기록에서 최신 추정 자세와 시뮬레이션 기준을 비교했습니다. AMCL 위치 RMSE **0.29m**, 시작 자세에서 누적한 휠 오도메트리 위치 RMSE **5.06m**입니다.
-- **반복 실행** · 같은 설정으로 다시 실행했을 때 Nav2 목표 도착, AMCL 위치 RMSE 0.33m, 최종 목표 위치 오차 0.80m를 기록했습니다. [반복 실행 수치](docs/results/kitti07/amcl-nav2-repeat-metrics.json)
-- **평가 범위** · 가상 라이다는 같은 점유지도의 점유 셀을 대상으로 레이캐스팅합니다. 시뮬레이션 기준 자세는 센서 생성과 평가에 사용했습니다. 실차 및 실제 라이다 운용은 별도 검증이 필요합니다.
-
-<details>
-<summary>ROS 2 Jazzy 실행과 MP4·GIF 생성</summary>
-
-프로젝트 루트에서 실행합니다. 렌더링에는 [Python 환경](#실행)과 `ffmpeg`가 필요합니다.
-
-```bash
-docker build -t rgbd-map-lab-nav2:jazzy -f sim/nav2/Dockerfile sim/nav2
-mkdir -p runs/nav2/demo
-docker run --rm --init --user "$(id -u):$(id -g)" -e HOME=/tmp \
-  -v "$PWD:/workspace:ro" -v "$PWD/runs/nav2/demo:/output" \
-  rgbd-map-lab-nav2:jazzy bash /workspace/sim/nav2/run.sh \
-  /workspace/docs/results/kitti07/occupancy.yaml /output
-python scripts/render_nav2_demo.py docs/results/kitti07 runs/nav2/demo runs/nav2/demo/media
-python scripts/render_laser_scan.py docs/results/kitti07 runs/nav2/demo runs/nav2/demo/scan-media
-```
-
-</details>
-
 ## Málaga 회전교차로 2D 점유지도
 
 스페인 말라가의 회전교차로와 접근 도로 약 **270m**를 차량 스테레오 영상으로 재구성했습니다. 10Hz로 뽑은 412프레임의 자세를 모두 추적했고, 빈 공간·장애물·미관측 영역을 **25cm 해상도**로 나눈 2D 지도를 내보냈습니다. 이 구간에서 검증된 루프 엣지는 0개였습니다. 맵핑 뒤 41개 GPS 샘플과 2D 강체 정렬한 경로의 RMS 차이는 7.81m였습니다. [Málaga Urban 원본 데이터](https://w3.ual.es/~jlblanco/datasets/malaga-urban-dataset/)
 
 ![Málaga 실제 도로 영상과 스테레오 깊이, 2D 점유지도](docs/media/road-occupancy.png)
 
-[도로 주행 GIF](docs/media/road-occupancy.gif) · [2D 지도 PGM](docs/results/malaga03/occupancy.pgm) · [Nav2 지도 YAML](docs/results/malaga03/occupancy.yaml)
+[도로 주행 GIF](docs/media/road-occupancy.gif) · [2D 지도 PGM](docs/results/malaga03/occupancy.pgm) · [점유지도 YAML](docs/results/malaga03/occupancy.yaml)
 
 저장 지도 후보 검색에 이미지 전체 ORB 특징을 사용하자, 지도 생성에서 제외한 도로 프레임의 자세 반환 수가 **21/52 → 52/52장**, 질의 지연 중앙값이 **112 → 19ms**로 개선됐습니다. 같은 주행에서 따로 뽑은 51장도 모두 자세를 반환했습니다. 이 평가는 같은 주행의 홀수 프레임을 질의했습니다. 별도 날짜의 도로 재방문 성능과 절대 위치 정확도는 추가 검증이 필요합니다. [2D 지도 위 결과 비교](docs/media/road-relocalization.png) · [프레임별 결과](docs/results/malaga03/retrieval/)
 
@@ -310,22 +275,20 @@ rgbd-map-lab localize /path/to/query_recording --map runs/site-a --out runs/site
 | `feature_map.npz` | 캘리브레이션, 키프레임 자세, 3D 랜드마크, 후보 검색용 ORB 히스토그램. `localize --map`으로 다시 엽니다. |
 | `odometry-raw.txt`, `odometry.txt` | 첫 RGB 카메라 optical 좌표계에서 보정 전·후의 미터 단위 자세. X는 오른쪽, Y는 아래, Z는 전방입니다. |
 | `loop-closures.json` | 검증된 재방문 시각 쌍, 인라이어 수, 루프 제약의 보정 전·후 위치 잔차. |
-| `map.ply`, `occupancy.pgm`, `occupancy.yaml` | 3D 점군과 Nav2 MapServer용 2D 점유지도. 흰색은 빈 공간, 검은색은 점유, 회색은 미관측입니다. |
+| `map.ply`, `occupancy.pgm`, `occupancy.yaml` | 3D 점군과 2D 점유지도. 흰색은 빈 공간, 검은색은 점유, 회색은 미관측입니다. |
 | `occupancy.json` | optical 지도와 `grid` 사이 4×4 변환, 셀 크기, 원점, 관측 요약. `grid`의 X는 첫 카메라 전방, Y는 왼쪽입니다. |
 | `metrics.json`, `queries.csv` | 오차, 지연, 질의별 자세 반환과 매칭 실패. |
 
 ## 실험 결과
 
-아래 실내·합성 기록 표와 지연 비교는 기존 3D 랜드마크 기반 검색 결과입니다. `--landmark-retrieval`로 재현할 수 있습니다. 새 기본 검색으로 별도 촬영 Desk2를 다시 평가한 수치도 함께 저장했습니다. [Desk2 검색 비교](docs/results/desk2-retrieval/)
+아래 실내 기록의 표와 지연 비교는 기존 3D 랜드마크 기반 검색 결과입니다. `--landmark-retrieval`로 재현할 수 있습니다. 새 기본 검색으로 별도 촬영 Desk2를 다시 평가한 수치도 함께 저장했습니다. [Desk2 검색 비교](docs/results/desk2-retrieval/)
 
 | 공개 기록 | 지도 추적 | 지도 APE RMSE 전 → 후 | 지도에서 자세 반환 | 10cm·10° 기준 | 반환 위치오차 중앙값 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | TUM Desk · 실제 Kinect | 143/143 | 5.54 → 3.00cm | 47/48 | 47/48 | 3.15cm |
 | TUM Long Office · 실제 Asus Xtion | 510/510 | 19.85 → 9.59cm | 75/75 | 0/75 | 12.89cm |
-| TartanAir Night · 전방 | 18/83 | 1.82 → 2.68cm | 11/17 | 11/17 | 2.41cm |
-| TartanAir Night · 우측 | 18/83 | 1.04 → 0.72cm | 8/17 | 8/17 | 0.74cm |
 
-야간 두 행은 CLAHE와 광류 보조를 켠 실행입니다. 야간 APE는 지도 자세가 남은 18프레임에서만 계산했습니다. Long Office는 질의 75장에 모두 자세를 반환했고 위치오차 중앙값은 12.89cm였습니다. [실행별 JSON과 프레임별 CSV](docs/results/)
+Long Office는 질의 75장에 모두 자세를 반환했고 위치오차 중앙값은 12.89cm였습니다. [실행별 JSON과 프레임별 CSV](docs/results/)
 
 TUM Desk에서 전체 63개 키프레임을 검사하면 47/48 프레임이 기준을 통과했고 중앙값은 590.6ms였습니다. 6개 고정 후보는 45/48과 77.4ms, 최대 16개를 순차 검사하는 구성은 **47/48과 80.8ms**였습니다. Intel N150, OpenCV 2스레드에서 입력을 메모리에 읽은 뒤 특징 검출부터 자세 검증까지 측정했습니다. [Desk 원시 결과](docs/results/desk/metrics.json)
 
@@ -337,26 +300,19 @@ TUM Desk에서 전체 63개 키프레임을 검사하면 47/48 프레임이 기�
 
 *Asus Xtion으로 촬영한 TUM Long Office. 왼쪽은 3D 색상 점군, 오른쪽은 첫 카메라의 X–Z 평면에 투영한 결과입니다.*
 
-![TartanAir V2 야간 장면의 전방과 우측 카메라 동시 프레임](docs/media/night-views.png)
-
-*TartanAir V2 `ArchVizTinyHouseNight`의 동시 프레임. 전방과 우측은 독립적으로 맵핑·평가했습니다. 근거리 벽과 빠른 시점 변화에서 추적이 끊긴 구간을 결과에 포함했습니다.*
-
-[Desk 점군](docs/media/desk-map.png) · [Long Office GIF](docs/media/office-relocalization.gif) · [야간 전방 GIF](docs/media/night-front-relocalization.gif) · [야간 우측 GIF](docs/media/night-right-relocalization.gif)
+[Desk 점군](docs/media/desk-map.png) · [Long Office GIF](docs/media/office-relocalization.gif)
 
 ## RealSense와 ROS 2 연결
 
 D435i에서는 ROS 2 Jazzy에서 RGB·정렬 깊이·`camera_info`가 같은 해상도와 시간 기준으로 들어오는지 확인합니다. `mkdir -p maps`로 저장 경로를 준비하고 `bash scripts/rtabmap_perception.sh map "$PWD/maps/site-a.db"`로 맵핑합니다. 정상 종료한 뒤 `bash scripts/rtabmap_perception.sh localize "$PWD/maps/site-a.db"`로 지도를 다시 엽니다. RTAB-Map이 `map → odom`을, 시각 오도메트리가 `odom → camera_link`를 발행합니다. 이 흐름의 D435i 실측은 남아 있습니다. [카메라·IMU 실행 명령](docs/realsense-ros2.md)
-
-`occupancy.pgm`과 `occupancy.yaml`은 한 폴더에 두고 `nav2_map_server`에 `yaml_filename`과 `frame_id:=grid`를 넘깁니다. 이 레포는 셀 값과 파일 방향을 테스트했습니다. Isaac ROS에는 D435i 스테레오의 cuVSLAM·cuVGL 지도 생성과 초기 위치 추정 경로가 있습니다. [Nav2 MapServer](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/core_servers/map_server/configuring_map_server/) · [Isaac ROS D435i 워크플로](https://nvidia-isaac-ros.github.io/v/release-5.1/concepts/visual_global_localization/tutorials/tutorial_map_creation.html)
 
 ## 폴더
 
 | 경로 | 내용 |
 | --- | --- |
 | `src/rgbd_map_lab/` | 입력 동기화, ORB·RGB-D 오도메트리, 키프레임 그래프 보정, 점군 저장, 지도 기반 재위치추정, 평가 및 렌더링 |
-| `configs/` | Kinect, Asus Xtion, TartanAir V2 카메라 내부 파라미터와 깊이 단위 |
-| `scripts/` | 공식 데이터 다운로드와 SHA-256 검증, 다방향 자료 변환, RealSense·RTAB-Map 실행 래퍼 |
-| `sim/nav2/` | ROS 2 Jazzy 실행 환경, AMCL·Nav2 설정, 차동구동·가상 라이다 시뮬레이터 |
+| `configs/` | Kinect와 Asus Xtion 카메라 내부 파라미터와 깊이 단위 |
+| `scripts/` | 공식 카메라 데이터 다운로드·변환, 결과 그림 생성, RealSense·RTAB-Map 실행 래퍼 |
 | `docs/media/` | 공개 기록에서 생성한 점군 이미지와 재위치추정 GIF |
 | `docs/results/` | 실행별 수치와 프레임별 결과 CSV |
 | `tests/` | 시간 정합, 강체 정렬, 그래프 보정, 지도 저장·재로딩 및 매칭 실패 검사 |

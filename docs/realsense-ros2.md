@@ -38,7 +38,7 @@ bash scripts/rtabmap_perception.sh map "$RGBD_MAP_DB"
 bash scripts/rtabmap_perception.sh localize "$RGBD_MAP_DB"
 ```
 
-카메라를 지도에 들어 있는 다른 위치에 두고 저장 지도의 특징과 재정합되는지 확인한다. `ros2 run tf2_ros tf2_echo map camera_link`로 위치 변화를 확인하고, 지도에 들어 있는 곳과 지도 밖에서 각각 어떻게 동작하는지 기록한다. `map → odom`은 RTAB-Map이, `odom → camera_link`는 시각 오도메트리가 담당한다. 다른 추정기도 붙일 때 같은 TF 변환을 중복 발행하지 않도록 한다. [RTAB-Map localization 플래그](https://github.com/introlab/rtabmap_ros/blob/ros2/rtabmap_launch/launch/rtabmap.launch.py), [ROS 2 좌표계 역할](https://docs.nav2.org/jazzy/getting_started/navigation_concepts/state_estimation/)
+저장 지도에 들어 있는 위치에서 카메라를 다시 열고 특징이 재정합되는지 확인한다. `ros2 run tf2_ros tf2_echo map camera_link`로 위치 변화를 확인할 수 있다. `map → odom`은 RTAB-Map이, `odom → camera_link`는 시각 오도메트리가 담당한다. [RTAB-Map localization 플래그](https://github.com/introlab/rtabmap_ros/blob/ros2/rtabmap_launch/launch/rtabmap.launch.py)
 
 ## Isaac ROS 경로
 

@@ -74,16 +74,8 @@ python scripts/render_road_grid.py data/malaga03-rgbd runs/malaga03 runs/malaga0
   --gps-archive data/archives/malaga03.zip
 ```
 
-[occupancy.pgm](results/malaga03/occupancy.pgm)과 [occupancy.yaml](results/malaga03/occupancy.yaml)을 한 폴더에 둔다. ROS 2 Nav2 MapServer에서 YAML을 `yaml_filename`으로 열 수 있다. 이 레포에서는 trinary 셀 값과 PGM 방향을 자동 테스트로 검증했다. ROS 2 실행 환경에서 MapServer에 연결하는 검증은 남아 있다. [Nav2 지도 형식](https://docs.nav2.org/rolling/tutorials/general_tutorials/navigation2_with_keepout_filter/navigation2_with_keepout_filter/)
-
-```bash
-ros2 run nav2_map_server map_server --ros-args \
-  -p yaml_filename:="$PWD/runs/malaga03/occupancy.yaml" -p frame_id:=grid
-# In a separate terminal
-ros2 lifecycle set /map_server configure
-ros2 lifecycle set /map_server activate
-```
+[occupancy.pgm](results/malaga03/occupancy.pgm)과 [occupancy.yaml](results/malaga03/occupancy.yaml)을 한 폴더에 둔다. PGM은 셀 상태를 담고 YAML은 셀 크기와 지도 원점을 담는다. 자동 테스트는 셀 값과 PGM의 Y축 방향을 확인한다.
 
 ## 출처
 
-J. L. Blanco-Claraco, F. Á. Moreno-Dueñas, and J. González-Jiménez. *The Málaga Urban Dataset: High-rate Stereo and Lidars in a Realistic Urban Scenario*, IJRR 2014. 이 레포의 도로 그림과 GIF는 CC BY 4.0 원본 이미지의 일부에 스테레오 깊이, 점유지도와 경로를 합성했다. [공식 데이터](https://w3.ual.es/~jlblanco/datasets/malaga-urban-dataset/), [논문](https://doi.org/10.1177/0278364913507326), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+J. L. Blanco-Claraco, F. Á. Moreno-Dueñas, and J. González-Jiménez의 Málaga Urban Dataset(IJRR 2014)에서 스테레오 영상을 사용했다. 도로 그림과 GIF는 CC BY 4.0 원본 영상 위에 스테레오 깊이, 점유지도와 경로를 표시했다. [공식 데이터](https://w3.ual.es/~jlblanco/datasets/malaga-urban-dataset/) · [논문](https://doi.org/10.1177/0278364913507326) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)

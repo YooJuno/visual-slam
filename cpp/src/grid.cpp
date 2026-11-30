@@ -44,9 +44,9 @@ struct Ground {
     double height;
 };
 
-std::optional<Ground> estimate_ground(const Samples& scan, std::optional<double> expected = {}) {
+std::optional<Ground> estimate_ground(const Samples& depth_samples, std::optional<double> expected = {}) {
     std::vector<Eigen::Vector3d> candidates;
-    for (const auto& p : scan.points) {
+    for (const auto& p : depth_samples.points) {
         if (p.z > 1.2 && p.z < 14 && p.y > 0.22 && std::abs(p.x) < 0.44*p.z) {
             candidates.push_back(vector(p));
         }

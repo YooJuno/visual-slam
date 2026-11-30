@@ -10,8 +10,6 @@ from urllib.request import Request, urlopen
 
 
 TUM = "https://cvg.cit.tum.de/rgbd/dataset"
-TARTAN = ("https://airlab-cloud.andrew.cmu.edu:8080/swift/v1/"
-          "AUTH_ac8533a83cff4d48bc8c608ad222d330/tartanair_v2/ArchVizTinyHouseNight/Data_easy")
 MALAGA = ("https://ingmec.ual.es/~jlblanco/malaga-urban-dataset/"
           "extracts/malaga-urban-dataset-extract-03.zip")
 MALAGA_SHA256 = "ef268be54d81db35525e259901d6366b0810eb58a37b39be3491bf264da754f9"
@@ -19,12 +17,6 @@ SEQUENCES = {
     "desk": ("freiburg1", "desk", "e983d6830916e66dc4a46a71368046b149b283de87769690e7aa4e0b9483530c"),
     "desk2": ("freiburg1", "desk2", "a569e4cb453a3cd9285bc985fcb109e65f055c75b33a4b155acd9a68d96b77d2"),
     "office": ("freiburg3", "long_office_household", "c7cd8e1afb87c80e5744a356214819b110fa09b4744fa4ba0cc2382f9ba59e9c"),
-}
-TARTAN_ARCHIVES = {
-    "depth_lcam_front": "3b588d706066e5c78987ebd9831288c4666855d99683ad9bcce1e3e44285dc62",
-    "depth_lcam_right": "5cb7d512afaa73de504467e5efe342856decdb06e63902746ffdc49ef335604a",
-    "image_lcam_front": "545dafb03e6eeea0e5ed225cb8f4ab40f645d3676be72905340191260e2227bf",
-    "image_lcam_right": "e484154109453f4a6bd8ab160f92b63d8d41c7544d105f3d008e2ed46ce3b7cf",
 }
 
 
@@ -82,17 +74,12 @@ def extract_tum(archive: Path, output: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("dataset", choices=[*SEQUENCES, "tartan", "malaga03"])
+    parser.add_argument("dataset", choices=[*SEQUENCES, "malaga03"])
     parser.add_argument("--out", type=Path, default=Path("data"))
     args = parser.parse_args()
     if args.dataset == "malaga03":
         fetch(MALAGA, args.out / "archives" / "malaga03.zip", MALAGA_SHA256)
         return
-    if args.dataset == "tartan":
-        for asset, digest in TARTAN_ARCHIVES.items():
-            fetch(f"{TARTAN}/{asset}.zip", args.out / "tartan-zips" / f"{asset}.zip", digest)
-        return
-
     family, sequence, digest = SEQUENCES[args.dataset]
     name = f"rgbd_dataset_{family}_{sequence}"
     archive = args.out / "archives" / f"{name}.tgz"
