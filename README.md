@@ -10,70 +10,83 @@
 | **Back End** | 키프레임 초기 자세와 edge의 상대 변환·가중치 | Eigen·Ceres Pose Graph 최적화로 보정한 자세 |
 | **Mapping** | 보정된 키프레임 자세와 depth | 3D Point Cloud, 2D Occupancy Grid, 저장용 feature map |
 
-**Loop Closure**는 Front End에서 재방문을 검출·검증하고, Back End에서 그 제약을 전체 궤적 보정에 적용하는 과정입니다. `track()`이 영상 순서대로 카메라 이동을 추정한 뒤 `collect_edges()`가 인접·재방문 edge를 만듭니다. `solve_pose_graph()`는 두 제약을 함께 풀어 키프레임 자세를 보정합니다. Visual Relocalization은 저장한 feature map을 읽어 새 영상의 자세를 구합니다. [Tracking](cpp/src/tracking.cpp) · [Edge 생성과 최적화](cpp/src/graph.cpp) · [KITTI 07 Loop Closure](https://yoojuno.github.io/blog/visual-slam/#loop-closure)
+**Loop Closure**는 Front End에서 재방문을 검출·검증하고, Back End에서 그 제약을 전체 궤적 보정에 적용하는 과정입니다. `track()`이 영상 순서대로 카메라 이동을 추정한 뒤 `collect_edges()`가 인접·재방문 edge를 만듭니다. `solve_pose_graph()`는 두 제약을 함께 풀어 키프레임 자세를 보정합니다. Visual Relocalization은 저장한 feature map을 읽어 새 영상의 자세를 구합니다. [Tracking](cpp/src/tracking.cpp) · [Edge 생성과 최적화](cpp/src/graph.cpp) · [KITTI 02 Loop Closure](https://yoojuno.github.io/blog/visual-slam/#loop-closure)
 
 ## C++ 실행
 
 ### 빌드
 
 ```bash
-sudo apt-get install build-essential cmake libopencv-dev libeigen3-dev libceres-dev
+sudo apt-get install build-essential cmake libopencv-dev libeigen3-dev libceres-dev ffmpeg
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j2
 build/visual_slam --help
 ```
 
-### KITTI Stereo
+### KITTI 02 Stereo
 
-기존 [KITTI 다운로드](#kitti-장거리-도로와-루프-클로징) 명령으로 rectified stereo를 준비합니다. `stereo`는 `image_0/`, `image_1/`, `times.txt`, `calib.txt`를 읽어 왼쪽 영상에 정렬된 16-bit depth를 내보냅니다. 이미 변환한 RGB-D 기록도 `map`에서 열 수 있습니다.
+**5.07 km · 483.28초 · 스테레오 4,661쌍.** 기준 자세가 공개된 KITTI 00–10 중 기준 궤적의 누적 거리가 가장 긴 시퀀스입니다. `--depth-stride 2`는 왼쪽 영상 4,661장을 보관하고 짝수 번호 스테레오 2,331쌍에서 depth를 만듭니다. 같은 지도에 홀수 번호 영상을 질의합니다. [KITTI Odometry](https://www.cvlibs.net/datasets/kitti/eval_odometry.php)
 
 ```bash
-build/visual_slam stereo data/kitti-source/dataset/sequences/07 data/kitti07-native
-build/visual_slam map data/kitti07-native runs/cpp/kitti07-full --trace
-build/visual_slam map data/kitti07-native runs/cpp/kitti07-off --loop off
+python -m pip install -e ".[report]"
+python scripts/fetch_kitti_sequence.py 02 data/kitti-source
+python - <<'PY'
+from pathlib import Path
+from zipfile import ZipFile
+with ZipFile("data/kitti-source/data_odometry_poses.zip") as poses:
+    Path("data/kitti-02-pose-matrices.txt").write_bytes(poses.read("dataset/poses/02.txt"))
+PY
 
-# C++ 매칭 결과로 KITTI 07 전체에서 9초 구간을 선택해 GIF·MP4 생성
-python scripts/render_vslam_features.py data/kitti07-native runs/cpp/kitti07-media \
-  --native-run runs/cpp/kitti07-full --clip-seconds 9
+build/visual_slam stereo data/kitti-source/dataset/sequences/02 data/kitti02-native \
+  --reference data/kitti-02-pose-matrices.txt --depth-stride 2 --threads 4
+build/visual_slam map data/kitti02-native runs/cpp/kitti02-global \
+  --trace --grid-example-s 187.2776
+build/visual_slam map data/kitti02-native runs/cpp/kitti02-off --loop off --no-grid
+python scripts/render_vslam_features.py data/kitti02-native runs/cpp/kitti02-media \
+  --native-run runs/cpp/kitti02-global --clip-seconds 9 --name kitti02-vslam-features --no-header
+python scripts/render_kitti_loops.py data/kitti02-native runs/cpp/kitti02-off \
+  runs/cpp/kitti02-global runs/cpp/kitti02-comparison
 ```
+
+![KITTI 02의 현재 영상에 청록색 이전 위치와 빨간색 현재 위치를 이어 표시](docs/media/kitti02-vslam-features.gif)
+
+위 GIF는 338.50–347.21초의 실제 매칭입니다. 전체 주행 2,331프레임을 추적했고 loop edge 22개를 검증했습니다. 위치 APE RMSE는 인접 edge만 적용했을 때 47.09 m, Loop Closure 적용 후 12.62 m였습니다. [재방문 GIF](docs/media/kitti02-cpp-revisit.gif) · [궤적 비교](docs/media/kitti02-cpp-loop.png) · [평가 수치](docs/results/cpp/kitti02/metrics.json)
 
 ### 2D Occupancy Grid
 
 저장한 feature map과 원본 depth에서 격자만 다시 생성할 수 있습니다. `--grid-example-s`는 지정 시각에 가까운 키프레임의 픽셀, 지도 좌표, 바닥 기준 높이, 분류를 CSV로 저장합니다.
 
 ```bash
-build/visual_slam grid data/kitti07-native runs/cpp/kitti07-full/feature_map.yml.gz \
-  runs/cpp/kitti07-grid --grid-example-s 107.47
-build/visual_slam grid data/kitti07-native runs/cpp/kitti07-full/feature_map.yml.gz \
-  runs/cpp/kitti07-grid-25cm --grid-resolution 0.25
-python scripts/render_cpp_grid.py data/kitti07-native runs/cpp/kitti07-grid \
-  runs/cpp/kitti07-grid/grid-pipeline.png
+build/visual_slam grid data/kitti02-native runs/cpp/kitti02-global/feature_map.yml.gz \
+  runs/cpp/kitti02-grid-1m --grid-resolution 1
+python scripts/render_cpp_grid.py data/kitti02-native runs/cpp/kitti02-global \
+  runs/cpp/kitti02-global/grid-pipeline.png
+python scripts/render_grid_resolution.py runs/cpp/kitti02-grid-1m runs/cpp/kitti02-global \
+  runs/cpp/kitti02-global/grid-resolution.png --zoom 676 712 -335 -311
 ```
 
-![C++ 실행에서 스테레오 깊이, 바닥·장애물 분류, 단일 키프레임 관측, 누적 격자](docs/media/kitti07-cpp-grid-pipeline.png)
+![KITTI 02 전체의 1.00 m 및 0.50 m 점유 격자와 같은 도로 구간 확대](docs/media/kitti02-grid-resolution.png)
 
 - **한 프레임의 관측** · depth를 3D로 역투영하고 보정된 자세로 옮깁니다. 로컬 바닥 평면 기준으로 분류한 뒤, 바닥까지의 ray로 free를, 장애물의 위치로 hit를 기록합니다. 같은 프레임에서 겹치면 hit를 기록합니다.
 - **확정 규칙** · `3 × hit − free`가 −2 이하면 free입니다. hit가 2회 이상이고 점수가 +2 이상이면 occupied입니다. 그 외는 unknown으로 둡니다.
-- **KITTI 07** · 키프레임 243개에서 0.50 m 격자 496×472셀, 0.25 m 격자 989×941셀을 만들었습니다. [격자 파일과 관측 CSV](docs/results/cpp/kitti07/)
+- **KITTI 02** · 유효 관측이 있는 키프레임 1,136개로 1.00 m 격자 949×604셀, 0.50 m 격자 1,895×1,206셀을 만들었습니다. [0.50 m PGM·YAML](docs/results/cpp/kitti02/) · [1.00 m PGM·YAML](docs/results/cpp/kitti02/grid-1m/)
 
 같은 그림에서 관측과 누적 결과를 따로 렌더링하려면 각각 `--panel ground` 또는 `--panel grid`를 지정합니다. [단계별 그림](https://yoojuno.github.io/blog/visual-slam/#2d-occupancy-grid)
 
 ### 저장 지도와 RGB-only 질의
 
-짝수 번호 영상으로 지도를 만들고 홀수 번호 영상 110장을 별도 프로세스에서 검색합니다. 질의마다 처음부터 후보를 찾습니다.
+도로 전 구간에서 홀수 번호 영상 233장을 골라 위와 같은 저장 지도에 RGB-only 질의를 합니다. 질의마다 처음부터 후보를 찾습니다.
 
 ```bash
-build/visual_slam map data/kitti07-native runs/cpp/kitti07-holdout --stride 2 --no-grid
-build/visual_slam localize data/kitti07-native runs/cpp/kitti07-holdout/feature_map.yml.gz \
-  runs/cpp/kitti07-query --stride 10 --offset 1 --rgb-only
-build/visual_slam grid data/kitti07-native runs/cpp/kitti07-holdout/feature_map.yml.gz \
-  runs/cpp/kitti07-holdout-grid
-python scripts/render_cpp_relocalization.py data/kitti07-native runs/cpp/kitti07-holdout \
-  runs/cpp/kitti07-query runs/cpp/kitti07-holdout-grid runs/cpp/kitti07-query/relocalization.png \
-  --timestamp 18.82
+build/visual_slam localize data/kitti02-native runs/cpp/kitti02-global/feature_map.yml.gz \
+  runs/cpp/kitti02-query --stride 20 --offset 1 --rgb-only
+python scripts/evaluate_cpp.py data/kitti02-native runs/cpp/kitti02-global --queries runs/cpp/kitti02-query
+python scripts/render_cpp_relocalization.py data/kitti02-native runs/cpp/kitti02-global \
+  runs/cpp/kitti02-query runs/cpp/kitti02-global runs/cpp/kitti02-query/relocalization.png \
+  --timestamp 187
 ```
 
-질의 110장의 추정 위치를 저장 지도의 격자 위에 표시했습니다. [KITTI 07 결과 그림](https://yoojuno.github.io/blog/visual-slam/#visual-relocalization)
+233장 모두의 위치를 추정했습니다. 지도에 맞춘 강체 정렬을 적용한 위치 오차는 중앙값 10.45 m, RMSE 12.70 m였습니다. [격자 위의 위치 추정값](docs/media/kitti02-cpp-relocalization.png) · [질의별 결과](docs/results/cpp/kitti02/queries.csv)
 
 ### RealSense D435i와 RGB-D
 
@@ -103,13 +116,14 @@ python scripts/evaluate_cpp.py "data/$seq-rgbd" "runs/cpp/$seq"
 
 - `odometry-raw.txt`와 `odometry.txt`는 보정 전후 TUM-format 궤적입니다. `loop-closures.json`은 확인된 재방문 쌍과 잔차를 담습니다.
 - `feature_map.yml.gz`에는 보정된 키프레임 자세, depth에서 복원한 3D landmark, ORB descriptor와 검색 signature가 들어갑니다. PGM은 2D 점유 격자입니다.
-- KITTI APE는 스케일 고정 강체 정렬로 계산합니다. 기존 `data/kitti-07-rgbd`에 포함된 `groundtruth.txt`를 사용하거나, 공식 `data_odometry_poses.zip`의 `dataset/poses/07.txt`를 추출한 뒤 `stereo --reference FILE`로 변환합니다. `python scripts/evaluate_cpp.py DATASET RUN`으로 APE를 계산합니다.
+- KITTI APE는 스케일 고정 강체 정렬로 계산합니다. 위 `stereo --reference FILE`은 공식 기준 자세를 `groundtruth.txt`로 변환합니다. `python scripts/evaluate_cpp.py DATASET RUN`으로 APE를 계산합니다.
 - `src/rgbd_map_lab/`에는 Python 기준 구현이 있습니다. 아래 실험은 사용한 구현과 데이터 경로를 함께 확인할 수 있습니다.
 
 ### C++ 실험 결과
 
 | 데이터셋 | 추적 프레임 | Loop Edges | 결과 |
 | --- | ---: | ---: | --- |
+| [KITTI 02](docs/results/cpp/kitti02/) | 2,331/2,331 | 22 | 인접 edge 47.09 m → Loop Closure 12.62 m APE RMSE. RGB-only 질의 233/233 |
 | [KITTI 07](docs/results/cpp/kitti07/) | 1,101/1,101 | 3 | 인접 edge만 9.28 m → Loop Closure 적용 2.23 m APE RMSE. RGB-only 홀수 프레임 질의 110/110 |
 | [D435i forward_backward_01](docs/results/cpp/d435i-forward/) | 661/661 | 1 | 34.93 → 13.70 cm APE RMSE |
 | [D435i triangle_02](docs/results/cpp/d435i-triangle/) | 415/788 | 0 | 추적된 프레임의 APE RMSE 75.23 cm |

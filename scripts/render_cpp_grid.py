@@ -67,7 +67,10 @@ def render(dataset, grid_run, output, panel="overview"):
     if panel == "overview":
         axes = fig.subplots(2, 2, gridspec_kw={"height_ratios": [1, 1.95]})
         observation_axes, grid_axes = axes
-        fig.suptitle(f"C++ occupancy grid · KITTI 07 · {frame.timestamp:.2f} s", fontsize=20, fontweight="bold")
+        stereo = dataset / "stereo.json"
+        sequence = json.loads(stereo.read_text()).get("sequence") if stereo.is_file() else None
+        label = f"KITTI {sequence}" if sequence else dataset.name
+        fig.suptitle(f"C++ occupancy grid · {label} · {frame.timestamp:.2f} s", fontsize=20, fontweight="bold")
     elif panel == "ground":
         observation_axes = fig.subplots(2, 1)
     else:

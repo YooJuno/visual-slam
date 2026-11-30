@@ -228,7 +228,8 @@ FeatureMap open_feature_map(const fs::path& file) {
     return result;
 }
 
-void prepare_stereo(const fs::path& source, const fs::path& output, int limit, const fs::path& reference) {
+void prepare_stereo(const fs::path& source, const fs::path& output, int limit, const fs::path& reference,
+                    int depth_stride) {
     std::ifstream time_file(source / "times.txt"), calib(source / "calib.txt");
     if (!time_file || !calib || fs::exists(output)) {
         throw std::runtime_error("stereo requires KITTI calib.txt/times.txt and a new output directory");
@@ -301,33 +302,38 @@ void prepare_stereo(const fs::path& source, const fs::path& output, int limit, c
         name << std::setfill('0') << std::setw(6) << index << ".png";
         const auto left_path = source / "image_0" / name.str();
         const auto first = cv::imread(left_path.string(), cv::IMREAD_GRAYSCALE);
-        const auto second = cv::imread((source / "image_1" / name.str()).string(), cv::IMREAD_GRAYSCALE);
-        if (first.size() != example.size() || second.size() != example.size()) {
-            throw std::runtime_error("Missing or malformed stereo pair " + name.str());
+        if (first.size() != example.size()) {
+            throw std::runtime_error("Missing or malformed left image " + name.str());
         }
-        cv::Mat dl, dr;
-        left->compute(first, second, dl);
-        right->compute(second, first, dr);
-        cv::Mat encoded(first.size(), CV_16U, cv::Scalar(0));
-        for (int y = 0; y < first.rows; ++y) {
-            for (int x = 0; x < first.cols; ++x) {
-                const double disparity = dl.at<short>(y,x) / 16.0;
-                const int u = static_cast<int>(std::nearbyint(x - disparity));
-                if (disparity <= 0 || u < 0 || u >= first.cols) continue;
-                const double reverse = dr.at<short>(y,u) / 16.0;
-                const float z = static_cast<float>(fb / disparity);
-                if (reverse >= -span && std::abs(disparity + reverse) <= 1.25 && camera.valid(z)) {
-                    encoded.at<unsigned short>(y,x) = static_cast<unsigned short>(std::nearbyint(camera.units * z));
+        if (index % depth_stride == 0) {
+            const auto second = cv::imread((source / "image_1" / name.str()).string(), cv::IMREAD_GRAYSCALE);
+            if (second.size() != example.size()) {
+                throw std::runtime_error("Missing or malformed right image " + name.str());
+            }
+            cv::Mat dl, dr;
+            left->compute(first, second, dl);
+            right->compute(second, first, dr);
+            cv::Mat encoded(first.size(), CV_16U, cv::Scalar(0));
+            for (int y = 0; y < first.rows; ++y) {
+                for (int x = 0; x < first.cols; ++x) {
+                    const double disparity = dl.at<short>(y,x) / 16.0;
+                    const int u = static_cast<int>(std::nearbyint(x - disparity));
+                    if (disparity <= 0 || u < 0 || u >= first.cols) continue;
+                    const double reverse = dr.at<short>(y,u) / 16.0;
+                    const float z = static_cast<float>(fb / disparity);
+                    if (reverse >= -span && std::abs(disparity + reverse) <= 1.25 && camera.valid(z)) {
+                        encoded.at<unsigned short>(y,x) = static_cast<unsigned short>(std::nearbyint(camera.units * z));
+                    }
                 }
             }
+            if (!cv::imwrite((staging / "depth" / name.str()).string(), encoded, {cv::IMWRITE_PNG_COMPRESSION, 1})) {
+                throw std::runtime_error("Cannot write stereo depth");
+            }
+            depth << std::fixed << std::setprecision(6) << ts << " depth/" << name.str() << '\n';
+            coverage.push_back(static_cast<double>(cv::countNonZero(encoded)) / encoded.total());
         }
         fs::copy_file(left_path, staging / "rgb" / name.str());
-        if (!cv::imwrite((staging / "depth" / name.str()).string(), encoded, {cv::IMWRITE_PNG_COMPRESSION, 1})) {
-            throw std::runtime_error("Cannot write stereo depth");
-        }
         rgb << std::fixed << std::setprecision(6) << ts << " rgb/" << name.str() << '\n';
-        depth << std::fixed << std::setprecision(6) << ts << " depth/" << name.str() << '\n';
-        coverage.push_back(static_cast<double>(cv::countNonZero(encoded)) / encoded.total());
         if (truth.is_open()) {
             Pose pose = Pose::Identity();
             for (int r = 0; r < 3; ++r) for (int col = 0; col < 4; ++col) {
@@ -344,7 +350,8 @@ void prepare_stereo(const fs::path& source, const fs::path& output, int limit, c
     std::ofstream meta(staging / "stereo.json");
     meta << std::setprecision(12) << "{\n  \"sequence\": \"" << source.lexically_normal().filename().string()
          << "\",\n  \"pairs\": " << index << ",\n  \"first_frame\": 0,\n  \"stride\": 1,\n  \"baseline_m\": "
-         << fb / camera.fx << ",\n  \"duration_s\": " << last_stamp - first_stamp
+         << fb / camera.fx << ",\n  \"depth_stride\": " << depth_stride << ",\n  \"depth_pairs\": " << coverage.size()
+         << ",\n  \"duration_s\": " << last_stamp - first_stamp
          << ",\n  \"median_valid_depth_fraction\": " << median(std::move(coverage)) << "\n}\n";
     meta.close();
     if (index == 0 || !rgb || !depth || !groundtruth || !meta) throw std::runtime_error("Could not write stereo sequence");

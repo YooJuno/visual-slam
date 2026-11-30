@@ -134,7 +134,8 @@ Camera load_camera(const fs::path& file);
 std::vector<Frame> load_frames(const fs::path& root, bool require_depth, double tolerance = 0.02);
 cv::Mat read_color(const Frame& frame, const Camera& camera, bool gray);
 cv::Mat read_depth(const Frame& frame, const Camera& camera);
-void prepare_stereo(const fs::path& source, const fs::path& output, int limit, const fs::path& reference);
+void prepare_stereo(const fs::path& source, const fs::path& output, int limit, const fs::path& reference,
+                    int depth_stride = 1);
 void save_feature_map(const FeatureMap& map, const fs::path& file);
 FeatureMap open_feature_map(const fs::path& file);
 void write_pose(std::ostream& out, double stamp, const Pose& pose);

@@ -89,12 +89,13 @@ def run_python(frames: list[Frame], camera: Camera, features: int):
     return rows
 
 
-def overlay(row: TrackingFrame, camera: Camera, height: int) -> np.ndarray:
-    frame_height = TOP + height + FOOTER
+def overlay(row: TrackingFrame, camera: Camera, height: int, show_header=True) -> np.ndarray:
+    top = TOP if show_header else 0
+    frame_height = top + height + FOOTER
     frame = np.full((frame_height, WIDTH, 3), (53, 41, 29), np.uint8)
-    frame[TOP:TOP + height] = cv2.resize(row.frame.color(camera), (WIDTH, height), interpolation=cv2.INTER_AREA)
+    frame[top:top + height] = cv2.resize(row.frame.color(camera), (WIDTH, height), interpolation=cv2.INTER_AREA)
     factor = np.array([WIDTH / camera.width, height / camera.height])
-    before, after = (np.rint(pixels * factor + [0, TOP]).astype(int) for pixels in (row.previous, row.current))
+    before, after = (np.rint(pixels * factor + [0, top]).astype(int) for pixels in (row.previous, row.current))
     for first, second in zip(before, after, strict=True):
         cv2.line(frame, tuple(first), tuple(second), WHITE, 3, cv2.LINE_AA)
         cv2.line(frame, tuple(first), tuple(second), RED, 1, cv2.LINE_AA)
@@ -104,9 +105,10 @@ def overlay(row: TrackingFrame, camera: Camera, height: int) -> np.ndarray:
         cv2.circle(frame, tuple(second), 5, WHITE, -1, cv2.LINE_AA)
         cv2.circle(frame, tuple(second), 4, RED, -1, cv2.LINE_AA)
 
-    reference = f"{row.reference_timestamp:.2f} s" if row.reference_timestamp is not None else "-"
-    cv2.putText(frame, f"Previous {reference}  >  Current {row.frame.timestamp:.2f} s",
-                (22, 31), FONT, 0.82, WHITE, 2, cv2.LINE_AA)
+    if show_header:
+        reference = f"{row.reference_timestamp:.2f} s" if row.reference_timestamp is not None else "-"
+        cv2.putText(frame, f"Previous {reference}  >  Current {row.frame.timestamp:.2f} s",
+                    (22, 31), FONT, 0.82, WHITE, 2, cv2.LINE_AA)
     legend_y = frame_height - 24
     cv2.circle(frame, (30, legend_y), 6, CYAN, 2, cv2.LINE_AA)
     cv2.putText(frame, "Previous", (48, legend_y + 8), FONT, 0.72, WHITE, 2, cv2.LINE_AA)
@@ -138,7 +140,8 @@ def visible_window(rows: list[TrackingFrame], seconds: float, width: int):
 
 
 def render(dataset: Path, output: Path, start: float, duration: float | None,
-           features: int, native_run: Path | None, clip_seconds: float):
+           features: int, native_run: Path | None, clip_seconds: float, name="kitti07-vslam-features",
+           show_header=True):
     camera = Camera.load(dataset / "camera.json")
     end = start + duration if duration is not None else np.inf
     frames = [frame for frame in load_sequence(dataset) if start - 0.6 <= frame.timestamp <= end]
@@ -153,23 +156,24 @@ def render(dataset: Path, output: Path, start: float, duration: float | None,
     output.mkdir(parents=True, exist_ok=True)
 
     height = round(WIDTH * camera.height / camera.width / 2) * 2
-    video = output / "kitti07-vslam-features.mp4"
+    frame_height = (TOP if show_header else 0) + height + FOOTER
+    video = output / f"{name}.mp4"
     command = ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pixel_format", "bgr24",
-               "-video_size", f"{WIDTH}x{TOP + height + FOOTER}", "-framerate", "10", "-i", "-",
+               "-video_size", f"{WIDTH}x{frame_height}", "-framerate", "10", "-i", "-",
                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(video)]
     with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
         for i in indices:
-            encoder.stdin.write(overlay(rows[i], camera, height).tobytes())
+            encoder.stdin.write(overlay(rows[i], camera, height, show_header).tobytes())
         encoder.stdin.close()
         if encoder.wait():
             raise subprocess.CalledProcessError(encoder.returncode, command)
     best = max(selected, key=lambda row: len(row.previous))
-    cv2.imwrite(str(output / "kitti07-vslam-features.png"), overlay(best, camera, height))
+    cv2.imwrite(str(output / f"{name}.png"), overlay(best, camera, height, show_header))
     filters = ("[0:v]fps=8,scale=720:-1:flags=lanczos,split[a][b];"
                "[a]palettegen=max_colors=72:stats_mode=diff[p];"
                "[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-filter_complex_threads", "1",
-                    "-filter_complex", filters, "-loop", "0", str(output / "kitti07-vslam-features.gif")], check=True)
+                    "-filter_complex", filters, "-loop", "0", str(output / f"{name}.gif")], check=True)
 
     with (output / "feature-trace.csv").open("w", newline="") as stream:
         writer = csv.writer(stream, lineterminator="\n")
@@ -196,14 +200,19 @@ def main():
     parser.add_argument("--duration", type=float)
     parser.add_argument("--features", type=int, default=2400)
     parser.add_argument("--clip-seconds", type=float, default=9.0)
+    parser.add_argument("--name", default="kitti07-vslam-features", help="base name of the media files")
+    parser.add_argument("--no-header", action="store_true", help="omit the upper timestamp bar")
     args = parser.parse_args()
     start = args.start if args.start is not None else (0.0 if args.native_run else 101.0)
     duration = args.duration if args.duration is not None else (None if args.native_run else 13.0)
     if start < 0 or (duration is not None and duration <= 0) or args.features < 1 or args.clip_seconds <= 0:
         parser.error("Expected a nonnegative start and positive duration, feature count and clip duration")
+    if not args.name or Path(args.name).name != args.name or args.name in (".", ".."):
+        parser.error("Expected a media name without a path")
     cv2.setNumThreads(2)
     cv2.setRNGSeed(17)
-    render(args.dataset, args.output, start, duration, args.features, args.native_run, args.clip_seconds)
+    render(args.dataset, args.output, start, duration, args.features, args.native_run, args.clip_seconds,
+           args.name, show_header=not args.no_header)
 
 
 if __name__ == "__main__":

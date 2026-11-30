@@ -1,0 +1,11 @@
+{
+  "source": "C++",
+  "frames": 43,
+  "tracked": 43,
+  "start_s": 338.4969,
+  "end_s": 347.2118,
+  "playback_s": 9.0,
+  "median_pnp_inliers": 683.0,
+  "median_shown_features": 15.0,
+  "max_shown_features": 15
+}

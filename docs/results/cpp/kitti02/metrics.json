@@ -1,0 +1,22 @@
+{
+  "sequence": "02",
+  "pairs": 4661,
+  "first_frame": 0,
+  "stride": 1,
+  "baseline_m": 0.537165718864,
+  "depth_stride": 2,
+  "depth_pairs": 2331,
+  "duration_s": 483.2759,
+  "median_valid_depth_fraction": 0.704605071408,
+  "reference_length_m": 5067.232765432861,
+  "tracked": 2331,
+  "raw_ape_rmse_m": 35.38081772230638,
+  "local_graph_ape_rmse_m": 47.094907495887455,
+  "global_loop_ape_rmse_m": 12.616346595530576,
+  "verified_loop_edges": 22,
+  "median_raw_translation_residual_m": 34.1784935,
+  "median_optimized_translation_residual_m": 0.0026985000000000004,
+  "median_revisit_gap_s": 268.1991,
+  "median_reference_pose_separation_m": 3.364964471203624,
+  "max_reference_pose_separation_m": 7.904458412826283
+}

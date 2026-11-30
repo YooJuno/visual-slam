@@ -17,6 +17,7 @@ namespace vslam {
 namespace {
 
 constexpr const char* usage = R"(visual_slam stereo KITTI_SEQUENCE OUTPUT [--limit N] [--threads N] [--reference FILE]
+    [--depth-stride N]  Keep all left images and compute depth every N frames
 visual_slam map RGBD_DATASET OUTPUT [--camera FILE] [--stride N] [--offset N] [--limit N]
     [--loop off|global] [--loop-min-s S] [--loop-min-m M] [--keyframe-m M]
     [--features N] [--threads N] [--trace] [--no-grid] [--voxel-m M]
@@ -30,7 +31,7 @@ visual_slam localize DATASET FEATURE_MAP OUTPUT [--camera FILE] [--stride N] [--
 struct Options {
     std::string command;
     fs::path dataset, output, saved_map, calibration, reference;
-    int stride = 1, offset = 0, limit = 0, threads = 2, candidates = 16;
+    int stride = 1, offset = 0, limit = 0, threads = 2, candidates = 16, depth_stride = 1;
     bool grid = true, rgb_only = false, trace = false;
     double voxel = 0.25;
     TrackingOptions tracking;
@@ -81,6 +82,7 @@ Options parse(int argc, char** argv) {
         if (flag == "--threads") options.threads = integer(1);
         else if (flag == "--limit") options.limit = integer(1);
         else if (flag == "--reference" && options.command == "stereo") options.reference = value();
+        else if (flag == "--depth-stride" && options.command == "stereo") options.depth_stride = integer(1);
         else if (flag == "--features" && (mapping || localization)) options.tracking.features = integer(30);
         else if (flag == "--stride" && (mapping || localization)) options.stride = integer(1);
         else if (flag == "--offset" && (mapping || localization)) options.offset = integer(0);
@@ -279,7 +281,9 @@ int main(int argc, char** argv) {
         const auto options = vslam::parse(argc,argv);
         cv::setNumThreads(options.threads);
         cv::setRNGSeed(17);
-        if (options.command == "stereo") vslam::prepare_stereo(options.dataset,options.output,options.limit,options.reference);
+        if (options.command == "stereo") {
+            vslam::prepare_stereo(options.dataset,options.output,options.limit,options.reference,options.depth_stride);
+        }
         else if (options.command == "map") vslam::run_map(options);
         else if (options.command == "grid") vslam::run_grid(options);
         else vslam::run_localization(options);
