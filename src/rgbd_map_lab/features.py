@@ -75,6 +75,7 @@ class Match:
     ratio: float
     reprojection_px: float
     inlier_pixels: np.ndarray | None = field(default=None, repr=False, compare=False)
+    inlier_reference_points: np.ndarray | None = field(default=None, repr=False, compare=False)
 
 
 class PoseMatcher:
@@ -125,13 +126,15 @@ class PoseMatcher:
         area = cv2.contourArea(cv2.convexHull(accepted_pixels))
         if area < require_spread * self.camera.width * self.camera.height:
             return None
-        rvec, tvec = cv2.solvePnPRefineLM(object_points[inliers], accepted_pixels, self.camera.matrix,
+        accepted_points = object_points[inliers]
+        rvec, tvec = cv2.solvePnPRefineLM(accepted_points, accepted_pixels, self.camera.matrix,
                                          self.camera.distortion_array, rvec, tvec)
-        projected, _ = cv2.projectPoints(object_points[inliers], rvec, tvec, self.camera.matrix,
+        projected, _ = cv2.projectPoints(accepted_points, rvec, tvec, self.camera.matrix,
                                          self.camera.distortion_array)
         residuals = np.linalg.norm(projected.reshape(-1, 2) - accepted_pixels, axis=1)
         return Match(inverse(pose(cv2.Rodrigues(rvec)[0], tvec)), len(inliers), ratio,
-                     float(np.median(residuals)), accepted_pixels if self.record_inlier_pixels else None)
+                     float(np.median(residuals)), accepted_pixels if self.record_inlier_pixels else None,
+                     accepted_points if self.record_inlier_pixels else None)
 
     def optical_flow(self, reference: np.ndarray, image: np.ndarray, features: Features,
                      depth: np.ndarray | None) -> Match | None:

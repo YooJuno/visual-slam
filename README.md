@@ -1,14 +1,16 @@
 # visual-slam
 
-공개 RGB-D와 스테레오 기록에서 **시각 오도메트리 → 루프 클로징 → 3D 점군·2D 점유지도 → 저장 지도 재위치추정**을 실험하는 인지 레포입니다. Python·OpenCV·SciPy로 CPU에서 실행합니다. 재위치추정 질의는 매번 이전 자세 없이 저장 지도에서 시작합니다.
+공개 RGB-D와 스테레오 기록에서 **시각 오도메트리 → 루프 클로징 → 3D 점군·2D 점유지도 → 저장 지도 재위치추정**을 실험하는 인지 레포입니다. Python·OpenCV·SciPy로 CPU에서 실행합니다. 재위치추정 질의는 매번 이전 자세 없이 저장 지도에서 시작합니다. [실험 과정과 그림](https://yoojuno.github.io/blog/visual-slam/)
 
 ## KITTI 장거리 도로와 루프 클로징
 
 KITTI Odometry `06`과 `07`은 독일 카를스루에의 실제 차량 주행입니다. 각각 1,101쌍의 정합 흑백 스테레오 영상이 있으며, 114초 동안 `06`은 약 **1.23km**, `07`은 약 **695m**를 주행합니다. 거리 계산에는 KITTI 기준 궤적을 사용했습니다. 맵핑과 루프 검출은 카메라 영상만 읽고, 기준 자세는 실행 후 평가에 사용했습니다. 같은 기준 자세를 합산하면 더 긴 `05`는 약 2.21km, `00`은 약 3.72km입니다. [KITTI Odometry 공식 데이터](https://www.cvlibs.net/datasets/kitti/eval_odometry.php)
 
-![KITTI 카메라 영상에서 자세 추정에 쓰인 ORB 특징을 빨간 점으로 표시](docs/media/kitti07-vslam-features.gif)
+![KITTI 07 현재 영상 한 장에 이전 청록색 점과 현재 빨간 점을 실제 특징 대응선으로 연결](docs/media/kitti07-vslam-features.gif)
 
-**빨간 점**은 KITTI 07 왼쪽 카메라 영상에서 ORB로 대응시킨 뒤 PnP-RANSAC과 깊이 검증을 통과한 특징점입니다. 하단의 `accepted`는 자세 계산에 사용한 수, `shown`은 읽기 쉽도록 영상에 골라 표시한 수입니다. 101.02∼113.91초 구간의 125프레임을 모두 추적했고 인라이어 중앙값은 720개였습니다. [카메라 특징점 MP4](docs/media/kitti07-vslam-features.mp4) · [프레임별 수치](docs/results/kitti07/feature-trace.csv)
+현재 영상 한 장에서 **청록색은 직전 프레임의 픽셀 위치, 빨간색은 현재 프레임의 픽셀 위치**입니다. 선 하나가 PnP-RANSAC과 깊이 검증을 통과한 대응 하나를 잇습니다. `accepted`는 자세 계산에 사용한 수, `shown`은 표시한 수입니다. 101.02–113.91초의 125프레임을 모두 추적했고 인라이어 수 중앙값은 720개였습니다. [13초 MP4](docs/media/kitti07-vslam-features.mp4) · [프레임별 수치](docs/results/kitti07/feature-trace.csv)
+
+- **시각 오도메트리** · 같은 시각의 정합 스테레오 좌우 시차를 미터 단위의 깊이로 환산합니다. 이전 영상의 ORB 특징을 깊이로 3D 역투영하고 현재 영상의 2D ORB 위치에 대응시킵니다. PnP-RANSAC으로 두 영상 사이의 회전과 이동을 구한 뒤 상대 자세를 이어 붙입니다. [특징점과 자세 계산 코드](src/rgbd_map_lab/features.py) · [오도메트리 코드](src/rgbd_map_lab/mapping.py)
 
 | 시퀀스 | 추적 프레임 | 검증 루프 엣지 | 재방문 시간차 중앙값 | 원시 오도메트리 RMSE | 인접 엣지만 RMSE | 루프 포함 RMSE |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -21,7 +23,14 @@ KITTI Odometry `06`과 `07`은 독일 카를스루에의 실제 차량 주행입
 
 [KITTI 06 궤적 비교](docs/media/kitti06-loop-closure.png) · [KITTI 06 실제 재방문 GIF](docs/media/kitti06-loop-closure.gif) · [KITTI 07 실제 재방문 GIF](docs/media/kitti07-loop-closure.gif)
 
-보정된 자세로 만든 2D 점유지도는 0.5m/셀입니다. 06은 1,017×100셀, 07은 500×487셀입니다. 카메라 관측으로 만든 점유지도이며, 차선·통행 방향과 낮은 연석은 별도 모델이 필요합니다. [06 PGM](docs/results/kitti06/occupancy.pgm) · [06 YAML](docs/results/kitti06/occupancy.yaml) · [07 PGM](docs/results/kitti07/occupancy.pgm) · [07 YAML](docs/results/kitti07/occupancy.yaml)
+### 2D 점유지도 생성
+
+![KITTI 07 실측 깊이에서 바닥과 장애물을 분류하고 관측을 누적해 2D 점유지도 생성](docs/media/kitti07-grid-pipeline.png)
+
+1. **깊이와 자세** · 키프레임의 유효 깊이를 7픽셀 간격으로 샘플링하고 3D로 역투영합니다. 보정된 키프레임 자세로 지도 좌표에 옮깁니다.
+2. **바닥과 장애물** · 첫 바닥 평면으로 격자 좌표계를 잡고 키프레임별로 바닥을 다시 추정합니다. 카메라 주변 24m 이내에서 바닥 기준 0.35m 미만의 바닥 관측과 0.35–2.2m의 장애물 후보를 분류합니다.
+3. **셀 관측** · 카메라에서 바닥 지점까지 지난 셀에 빈 공간 관측을 기록하고, 장애물은 해당 좌표의 셀에 점유 관측을 남깁니다. 같은 키프레임의 같은 셀에서 겹치면 점유를 기록합니다.
+4. **셀 확정** · 점수는 `3 × 점유 관측 수 − 빈 공간 관측 수`입니다. −2 이하는 빈 공간, 2 이상이며 최소 두 키프레임에서 점유를 관측한 셀은 점유, 나머지는 미확정입니다. KITTI 07은 243개 키프레임에서 500×487셀을 만들었고 06은 1,017×100셀입니다. 해상도는 0.5m/셀입니다. [격자 생성 코드](src/rgbd_map_lab/grid.py) · [06 PGM](docs/results/kitti06/occupancy.pgm) · [06 YAML](docs/results/kitti06/occupancy.yaml) · [07 PGM](docs/results/kitti07/occupancy.pgm) · [07 YAML](docs/results/kitti07/occupancy.yaml)
 
 KITTI의 원본 제공자는 Andreas Geiger, Philip Lenz, Raquel Urtasun 및 KITTI 팀입니다. 결과 이미지와 GIF는 KITTI 영상과 기준 자세에 이 실험의 추정 궤적·지도·주석을 합성했습니다. KITTI 기반 파생 자료는 CC BY-NC-SA 3.0을 따릅니다. [데이터와 인용](https://www.cvlibs.net/datasets/kitti/) · [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)
 
@@ -54,7 +63,7 @@ done
 python scripts/render_kitti_loops.py "data/kitti-$seq-rgbd" \
   "runs/kitti/$seq-off" "runs/kitti/$seq-global" "runs/kitti/$seq-comparison"
 
-# KITTI 07 카메라 영상에 PnP 인라이어 표시
+# KITTI 07 카메라 영상에 PnP 인라이어 대응선 표시
 if [ "$seq" = 07 ]; then
   python scripts/render_vslam_features.py data/kitti-07-rgbd runs/kitti/07-vslam-features
 fi
