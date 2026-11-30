@@ -10,7 +10,7 @@
 | **Back End** | 키프레임 초기 자세와 edge의 상대 변환·가중치 | Eigen·Ceres Pose Graph 최적화로 보정한 자세 |
 | **Mapping** | 보정된 키프레임 자세와 depth | 3D Point Cloud, 2D Occupancy Grid, 저장용 feature map |
 
-`track()`이 영상 순서대로 카메라 이동을 추정합니다. 전체 기록을 처리한 뒤 `collect_edges()`에서 인접 키프레임과 재방문 후보를 영상으로 검증합니다. 검증된 loop edge를 받은 `solve_pose_graph()`가 인접 제약과 재방문 제약을 함께 풀고, 보정 자세로 지도를 만듭니다. Visual Relocalization은 저장한 feature map을 읽어 새 영상의 자세를 구합니다. [Tracking](cpp/src/tracking.cpp) · [Edge 생성과 최적화](cpp/src/graph.cpp)
+**Loop Closure**는 Front End에서 재방문을 검출·검증하고, Back End에서 그 제약을 전체 궤적 보정에 적용하는 과정입니다. `track()`이 영상 순서대로 카메라 이동을 추정한 뒤 `collect_edges()`가 인접·재방문 edge를 만듭니다. `solve_pose_graph()`는 두 제약을 함께 풀어 키프레임 자세를 보정합니다. Visual Relocalization은 저장한 feature map을 읽어 새 영상의 자세를 구합니다. [Tracking](cpp/src/tracking.cpp) · [Edge 생성과 최적화](cpp/src/graph.cpp) · [KITTI 07 Loop Closure](https://yoojuno.github.io/blog/visual-slam/#loop-closure)
 
 ## C++ 실행
 
