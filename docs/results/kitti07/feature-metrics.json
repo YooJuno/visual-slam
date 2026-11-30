@@ -1,0 +1,9 @@
+{
+  "frames": 125,
+  "tracked": 125,
+  "start_s": 101.0236,
+  "end_s": 113.9136,
+  "median_pnp_inliers": 720.0,
+  "max_shown_features": 100,
+  "flow_recoveries": 0
+}

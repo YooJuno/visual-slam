@@ -1,10 +1,14 @@
-# RGB-D Map Lab
+# visual-slam
 
 공개 RGB-D와 스테레오 기록에서 **시각 오도메트리 → 루프 클로징 → 3D 점군·2D 점유지도 → 저장 지도 재위치추정**을 실험하는 인지 레포입니다. Python·OpenCV·SciPy로 CPU에서 실행합니다. 재위치추정 질의는 매번 이전 자세 없이 저장 지도에서 시작합니다.
 
 ## KITTI 장거리 도로와 루프 클로징
 
 KITTI Odometry `06`과 `07`은 독일 카를스루에의 실제 차량 주행입니다. 각각 1,101쌍의 정합 흑백 스테레오 영상이 있으며, 114초 동안 `06`은 약 **1.23km**, `07`은 약 **695m**를 주행합니다. 거리 계산에는 KITTI 기준 궤적을 사용했습니다. 맵핑과 루프 검출은 카메라 영상만 읽고, 기준 자세는 실행 후 평가에 사용했습니다. 같은 기준 자세를 합산하면 더 긴 `05`는 약 2.21km, `00`은 약 3.72km입니다. [KITTI Odometry 공식 데이터](https://www.cvlibs.net/datasets/kitti/eval_odometry.php)
+
+![KITTI 카메라 영상에서 자세 추정에 쓰인 ORB 특징을 빨간 점으로 표시](docs/media/kitti07-vslam-features.gif)
+
+**빨간 점**은 KITTI 07 왼쪽 카메라 영상에서 ORB로 대응시킨 뒤 PnP-RANSAC과 깊이 검증을 통과한 특징점입니다. 하단의 `accepted`는 자세 계산에 사용한 수, `shown`은 읽기 쉽도록 영상에 골라 표시한 수입니다. 101.02∼113.91초 구간의 125프레임을 모두 추적했고 인라이어 중앙값은 720개였습니다. [카메라 특징점 MP4](docs/media/kitti07-vslam-features.mp4) · [프레임별 수치](docs/results/kitti07/feature-trace.csv)
 
 | 시퀀스 | 추적 프레임 | 검증 루프 엣지 | 재방문 시간차 중앙값 | 원시 오도메트리 RMSE | 인접 엣지만 RMSE | 루프 포함 RMSE |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -49,6 +53,11 @@ done
 
 python scripts/render_kitti_loops.py "data/kitti-$seq-rgbd" \
   "runs/kitti/$seq-off" "runs/kitti/$seq-global" "runs/kitti/$seq-comparison"
+
+# KITTI 07 카메라 영상에 PnP 인라이어 표시
+if [ "$seq" = 07 ]; then
+  python scripts/render_vslam_features.py data/kitti-07-rgbd runs/kitti/07-vslam-features
+fi
 ```
 
 </details>
@@ -127,8 +136,8 @@ rgbd-map-lab localize data/malaga03-heldout-rgbd --map runs/malaga03 \
 Python 3.11 이상이 필요합니다. Ubuntu에 가상환경 모듈이 없다면 `python3-venv` 패키지를 설치합니다. 아래는 실제 Kinect 기록의 다운로드, 지도 생성, 지도 재로딩, 평가 및 결과 영상 생성까지 실행하는 예입니다.
 
 ```bash
-git clone https://github.com/YooJuno/rgbd-map-lab.git
-cd rgbd-map-lab
+git clone https://github.com/YooJuno/visual-slam.git
+cd visual-slam
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[report,test]'

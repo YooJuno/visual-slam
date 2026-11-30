@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
@@ -74,12 +74,14 @@ class Match:
     inliers: int
     ratio: float
     reprojection_px: float
+    inlier_pixels: np.ndarray | None = field(default=None, repr=False, compare=False)
 
 
 class PoseMatcher:
-    def __init__(self, camera: Camera):
+    def __init__(self, camera: Camera, *, record_inlier_pixels: bool = False):
         self.camera = camera
         self.matcher = cv2.BFMatcher(cv2.NORM_HAMMING)
+        self.record_inlier_pixels = record_inlier_pixels
 
     def estimate(self, points: np.ndarray, descriptors: np.ndarray, query: Features,
                  min_inliers: int = 16, min_ratio: float = 0.24, require_spread: float = 0.008) -> Match | None:
@@ -119,16 +121,17 @@ class PoseMatcher:
         ratio = len(inliers) / len(object_points)
         if len(inliers) < min_inliers or ratio < min_ratio:
             return None
-        area = cv2.contourArea(cv2.convexHull(pixels[inliers]))
+        accepted_pixels = pixels[inliers]
+        area = cv2.contourArea(cv2.convexHull(accepted_pixels))
         if area < require_spread * self.camera.width * self.camera.height:
             return None
-        rvec, tvec = cv2.solvePnPRefineLM(object_points[inliers], pixels[inliers], self.camera.matrix,
+        rvec, tvec = cv2.solvePnPRefineLM(object_points[inliers], accepted_pixels, self.camera.matrix,
                                          self.camera.distortion_array, rvec, tvec)
         projected, _ = cv2.projectPoints(object_points[inliers], rvec, tvec, self.camera.matrix,
                                          self.camera.distortion_array)
-        residuals = np.linalg.norm(projected.reshape(-1, 2) - pixels[inliers], axis=1)
+        residuals = np.linalg.norm(projected.reshape(-1, 2) - accepted_pixels, axis=1)
         return Match(inverse(pose(cv2.Rodrigues(rvec)[0], tvec)), len(inliers), ratio,
-                     float(np.median(residuals)))
+                     float(np.median(residuals)), accepted_pixels if self.record_inlier_pixels else None)
 
     def optical_flow(self, reference: np.ndarray, image: np.ndarray, features: Features,
                      depth: np.ndarray | None) -> Match | None:

@@ -16,6 +16,7 @@ class Odometry:
     frame: Frame
     world_from_camera: np.ndarray | None
     inliers: int
+    inlier_pixels: np.ndarray | None = field(default=None, repr=False, compare=False)
 
 
 @dataclass
@@ -30,9 +31,9 @@ class MappingResult:
 
 def build_map(frames: list[Frame], camera: Camera, features: int = 1500, refine: bool = True,
               clahe: bool = False, use_flow: bool = True, keyframe_distance: float = 0.10,
-              loop_mode: str = "local") -> MappingResult:
+              loop_mode: str = "local", *, record_inlier_pixels: bool = False) -> MappingResult:
     extractor = FeatureExtractor(features, clahe, camera)
-    matcher = PoseMatcher(camera)
+    matcher = PoseMatcher(camera, record_inlier_pixels=record_inlier_pixels)
     keyframes: list[Keyframe] = []
     keyframe_inputs: list[Frame] = []
     keyframe_observations: list[Features] = []
@@ -53,6 +54,7 @@ def build_map(frames: list[Frame], camera: Camera, features: int = 1500, refine:
 
         world_from_camera = None
         inliers = 0
+        inlier_pixels = None
         if last is None:
             world_from_camera = np.eye(4)
         else:
@@ -61,6 +63,7 @@ def build_map(frames: list[Frame], camera: Camera, features: int = 1500, refine:
                 if match is not None:
                     world_from_camera = reference.world_from_camera @ match.ref_from_query
                     inliers = match.inliers
+                    inlier_pixels = match.inlier_pixels
                     break
             if (world_from_camera is None and use_flow and last_observation is not None
                     and frame.timestamp - last.timestamp <= 0.45):
@@ -69,8 +72,9 @@ def build_map(frames: list[Frame], camera: Camera, features: int = 1500, refine:
                 if match is not None:
                     world_from_camera = last.world_from_camera @ match.ref_from_query
                     inliers = match.inliers
+                    inlier_pixels = match.inlier_pixels
                     flow_recoveries += 1
-        odometry.append(Odometry(frame, world_from_camera, inliers))
+        odometry.append(Odometry(frame, world_from_camera, inliers, inlier_pixels))
         if world_from_camera is None:
             continue
 
@@ -109,7 +113,8 @@ def build_map(frames: list[Frame], camera: Camera, features: int = 1500, refine:
                                        np.stack([r.world_from_camera for r in valid]),
                                        key_times, initial, optimized)
     corrected = iter(corrected)
-    refined_odometry = [Odometry(row.frame, next(corrected) if row.world_from_camera is not None else None, row.inliers)
+    refined_odometry = [Odometry(row.frame, next(corrected) if row.world_from_camera is not None else None,
+                                 row.inliers, row.inlier_pixels)
                         for row in odometry]
     for key, estimate in zip(keyframes, optimized, strict=True):
         key.world_from_camera = estimate
