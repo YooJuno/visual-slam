@@ -52,13 +52,23 @@ def render(map_dir: Path, recording: Path, output: Path) -> None:
     route.scatter(*goal[:2], s=120, marker="*", facecolor="#8e3355", edgecolor="white", linewidth=0.8,
                   label="Goal", zorder=7)
     route.annotate("GOAL", goal[:2], xytext=(9, 7), textcoords="offset points", fontsize=9, color="#75304a")
+    amcl_color = "#104ec9"
     plan, = route.plot([], [], color="#765aa1", alpha=0.8, linewidth=2.0, label="Nav2 plan", zorder=2)
-    truth_line, = route.plot([], [], color="#007c71", linewidth=2.3, label="Simulated truth", zorder=4)
-    estimate_line, = route.plot([], [], color="#247ac4", linewidth=1.6, linestyle="--", label="AMCL", zorder=5)
+    truth_line, = route.plot([], [], color="#007c71", linewidth=2.0, label="Simulated truth", zorder=4)
+    estimate_line, = route.plot([], [], color=amcl_color, linewidth=2.3, linestyle="--", label="AMCL", zorder=5)
     odom_line, = route.plot([], [], color="#bf6632", linewidth=1.7, linestyle=":", label="Wheel odometry", zorder=3)
-    truth_dot, = route.plot([], [], "o", markersize=6, color="#007c71", markeredgecolor="white", zorder=7)
-    amcl_dot, = route.plot([], [], "o", markersize=7, markerfacecolor="none", markeredgecolor="#247ac4",
-                          markeredgewidth=1.5, zorder=8)
+    truth_dot, = route.plot([], [], "+", markersize=9, markeredgecolor="#006a5e", markeredgewidth=2.5, zorder=8)
+    amcl_halo, = route.plot([], [], "o", markersize=15, markerfacecolor="none", markeredgecolor="white",
+                           markeredgewidth=4.5, zorder=9)
+    amcl_dot, = route.plot([], [], "o", markersize=15, markerfacecolor="none", markeredgecolor=amcl_color,
+                          markeredgewidth=2.5, zorder=10)
+    amcl_label = route.annotate(
+        "AMCL", xy=(0, 0), xytext=(-17, -12), textcoords="offset points", ha="right", va="center",
+        color=amcl_color, fontsize=10, fontweight="bold", zorder=11,
+        bbox={"boxstyle": "round,pad=0.26", "facecolor": "white", "edgecolor": amcl_color, "linewidth": 1},
+        arrowprops={"arrowstyle": "-", "color": amcl_color, "linewidth": 1.5, "shrinkA": 0, "shrinkB": 9},
+    )
+    amcl_label.set_visible(False)
     scan = route.scatter([], [], s=9, alpha=0.35, color="#a38637", label="Laser hits", zorder=1)
     legend = route.legend(loc="upper left", bbox_to_anchor=(1.04, 0.99), fontsize=9, frameon=False)
     legend.set_in_layout(False)
@@ -71,7 +81,7 @@ def render(map_dir: Path, recording: Path, output: Path) -> None:
     time_text = info.text(0.02, 0.70, "", fontfamily="monospace", fontsize=13, color="#203746")
     fields = [
         ("Speed command", "#203746"),
-        ("AMCL position error", "#247ac4"),
+        ("AMCL position error", amcl_color),
         ("Wheel odometry error", "#bf6632"),
         ("Distance to goal", "#8e3355"),
     ]
@@ -96,7 +106,13 @@ def render(map_dir: Path, recording: Path, output: Path) -> None:
             estimate_line.set_data(*estimates[:index + 1, :2].T)
             odom_line.set_data(*odom[:index + 1, :2].T)
             truth_dot.set_data([truth[index, 0]], [truth[index, 1]])
-            amcl_dot.set_data([estimates[index, 0]], [estimates[index, 1]])
+            x, y = estimates[index, :2]
+            amcl_halo.set_data([x], [y])
+            amcl_dot.set_data([x], [y])
+            has_estimate = np.isfinite([x, y]).all()
+            amcl_label.set_visible(has_estimate)
+            if has_estimate:
+                amcl_label.xy = (x, y)
             plan.set_data(*np.asarray(sample["plan"]).T if sample["plan"] else ([], []))
             scan.set_offsets(np.asarray(sample["scan"]).reshape(-1, 2))
             state.set_text("GOAL REACHED" if index == len(samples) - 1 else

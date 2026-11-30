@@ -59,6 +59,7 @@ python scripts/render_kitti_loops.py "data/kitti-$seq-rgbd" \
 
 **49.47m**를 주행해 Nav2 목표에 도착했습니다. 목표 제출부터 약 **44.70초**, 시뮬레이션 기준 최종 목표 위치 오차 **0.76m**, 지도 밖이나 장애물로 인한 이동 차단 **0회**입니다. [MP4](docs/media/kitti07-amcl-nav2.mp4) · [GIF](docs/media/kitti07-amcl-nav2.gif) · [주행 수치](docs/results/kitti07/amcl-nav2-metrics.json) · [시각별 자세와 명령](docs/results/kitti07/amcl-nav2-trace.csv)
 
+- **영상 표시** · 현재 AMCL 추정 위치는 파란 원과 `AMCL` 라벨, 시뮬레이션 기준 위치는 청록색 `+`입니다.
 - **지도** · 스테레오 SLAM에서 생성한 KITTI 07의 50cm 점유지도 PGM·YAML을 MapServer로 열었습니다.
 - **위치 추정** · 차동구동 시뮬레이터가 가상 라이다 `/scan`과 바이어스를 넣은 휠 `/odom`을 발행했습니다. AMCL은 약 0.63m·6° 어긋난 초기 자세에서 시작해 `map → odom`을 갱신했습니다. [Nav2 AMCL](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/others/configuring_amcl/)
 - **피드백 제어** · NavFn A*가 알려진 공간에서 경로를 계획하고 Regulated Pure Pursuit가 `/cmd_vel`을 발행했습니다. 시뮬레이터가 이 명령으로 이동하면 새 스캔이 들어오는 폐루프 구성입니다. [NavFn](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/planners_plugins/configuring_navfn/) · [Regulated Pure Pursuit](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/controller_plugins/configuring_regulated_pp/)
