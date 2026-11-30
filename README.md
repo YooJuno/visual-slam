@@ -116,7 +116,7 @@ python scripts/render_laser_scan.py docs/results/kitti07 runs/nav2/demo runs/nav
 저장 지도 후보 검색에 이미지 전체 ORB 특징을 사용하자, 지도 생성에서 제외한 도로 프레임의 자세 반환 수가 **21/52 → 52/52장**, 질의 지연 중앙값이 **112 → 19ms**로 개선됐습니다. 같은 주행에서 따로 뽑은 51장도 모두 자세를 반환했습니다. 이 평가는 같은 주행의 홀수 프레임을 질의했습니다. 별도 날짜의 도로 재방문 성능과 절대 위치 정확도는 추가 검증이 필요합니다. [2D 지도 위 결과 비교](docs/media/road-relocalization.png) · [프레임별 결과](docs/results/malaga03/retrieval/)
 
 <details>
-<summary>Málaga 다운로드부터 지도 재로딩까지</summary>
+<summary>Málaga 데이터 준비와 실행</summary>
 
 ```bash
 python scripts/fetch_data.py malaga03
