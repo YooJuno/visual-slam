@@ -55,6 +55,8 @@ python scripts/render_kitti_loops.py "data/kitti-$seq-rgbd" \
 
 ## KITTI 07 저장 지도에서 AMCL과 Nav2 주행
 
+- **LaserScan 확대** · 빨간 점은 가상 라이다 `/scan`의 유효 측정 끝점, 옅은 빨간 선은 측정 방향, 파란 화살표는 AMCL 추정 위치와 방향입니다. 녹화한 스캔을 AMCL 자세로 지도에 투영해 로봇 주변 20m × 20m를 표시합니다. [코너 구간 12초 GIF](docs/media/kitti07-laser-scan.gif) · [전체 LaserScan MP4](docs/media/kitti07-laser-scan.mp4)
+
 ![KITTI 07 지도 위의 빨간 AMCL 추정점과 확대창의 실시간 AMCL 입자 분포](docs/media/kitti07-amcl-nav2.gif)
 
 **49.49m**를 주행해 Nav2 목표에 도착했습니다. 목표 제출부터 약 **44.73초**, 시뮬레이션 기준 최종 목표 위치 오차 **0.74m**, 지도 밖이나 장애물로 인한 이동 차단 **0회**입니다. [MP4](docs/media/kitti07-amcl-nav2.mp4) · [GIF](docs/media/kitti07-amcl-nav2.gif) · [주행 수치](docs/results/kitti07/amcl-nav2-metrics.json) · [시각별 자세와 명령](docs/results/kitti07/amcl-nav2-trace.csv)
@@ -80,6 +82,7 @@ docker run --rm --init --user "$(id -u):$(id -g)" -e HOME=/tmp \
   rgbd-map-lab-nav2:jazzy bash /workspace/sim/nav2/run.sh \
   /workspace/docs/results/kitti07/occupancy.yaml /output
 python scripts/render_nav2_demo.py docs/results/kitti07 runs/nav2/demo runs/nav2/demo/media
+python scripts/render_laser_scan.py docs/results/kitti07 runs/nav2/demo runs/nav2/demo/scan-media
 ```
 
 </details>
