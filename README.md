@@ -55,15 +55,15 @@ python scripts/render_kitti_loops.py "data/kitti-$seq-rgbd" \
 
 ## KITTI 07 저장 지도에서 AMCL과 Nav2 주행
 
-![KITTI 07 점유지도에서 Nav2 경로, AMCL 자세, 시뮬레이션 기준 경로를 보여주는 주행 GIF](docs/media/kitti07-amcl-nav2.gif)
+![KITTI 07 지도 위의 빨간 AMCL 추정점과 확대창의 실시간 AMCL 입자 분포](docs/media/kitti07-amcl-nav2.gif)
 
-**49.47m**를 주행해 Nav2 목표에 도착했습니다. 목표 제출부터 약 **44.70초**, 시뮬레이션 기준 최종 목표 위치 오차 **0.76m**, 지도 밖이나 장애물로 인한 이동 차단 **0회**입니다. [MP4](docs/media/kitti07-amcl-nav2.mp4) · [GIF](docs/media/kitti07-amcl-nav2.gif) · [주행 수치](docs/results/kitti07/amcl-nav2-metrics.json) · [시각별 자세와 명령](docs/results/kitti07/amcl-nav2-trace.csv)
+**49.49m**를 주행해 Nav2 목표에 도착했습니다. 목표 제출부터 약 **44.73초**, 시뮬레이션 기준 최종 목표 위치 오차 **0.74m**, 지도 밖이나 장애물로 인한 이동 차단 **0회**입니다. [MP4](docs/media/kitti07-amcl-nav2.mp4) · [GIF](docs/media/kitti07-amcl-nav2.gif) · [주행 수치](docs/results/kitti07/amcl-nav2-metrics.json) · [시각별 자세와 명령](docs/results/kitti07/amcl-nav2-trace.csv)
 
-- **영상 표시** · 현재 AMCL 추정 위치는 파란 원과 `AMCL` 라벨, 시뮬레이션 기준 위치는 청록색 `+`입니다.
+- **영상 표시** · 지도에는 주행 중 실제로 받은 `/amcl_pose`를 약 1초 간격의 빨간 점으로 남깁니다. 오른쪽 확대창은 실시간 `/particle_cloud`에서 최대 120개를 고른 실제 AMCL 입자입니다. [표시에 사용한 입자 좌표](docs/results/kitti07/amcl-nav2-particles.csv.gz)
 - **지도** · 스테레오 SLAM에서 생성한 KITTI 07의 50cm 점유지도 PGM·YAML을 MapServer로 열었습니다.
 - **위치 추정** · 차동구동 시뮬레이터가 가상 라이다 `/scan`과 바이어스를 넣은 휠 `/odom`을 발행했습니다. AMCL은 약 0.63m·6° 어긋난 초기 자세에서 시작해 `map → odom`을 갱신했습니다. [Nav2 AMCL](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/others/configuring_amcl/)
 - **피드백 제어** · NavFn A*가 알려진 공간에서 경로를 계획하고 Regulated Pure Pursuit가 `/cmd_vel`을 발행했습니다. 시뮬레이터가 이 명령으로 이동하면 새 스캔이 들어오는 폐루프 구성입니다. [NavFn](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/planners_plugins/configuring_navfn/) · [Regulated Pure Pursuit](https://docs.nav2.org/jazzy/configuration_and_development/configuration_guide/controller_plugins/configuring_regulated_pp/)
-- **위치 오차** · 목표 제출 이후 약 10Hz 기록에서 최신 추정 자세와 시뮬레이션 기준을 비교했습니다. AMCL 위치 RMSE **0.32m**, 시작 자세에서 누적한 휠 오도메트리 위치 RMSE **5.02m**입니다.
+- **위치 오차** · 목표 제출 이후 약 10Hz 기록에서 최신 추정 자세와 시뮬레이션 기준을 비교했습니다. AMCL 위치 RMSE **0.29m**, 시작 자세에서 누적한 휠 오도메트리 위치 RMSE **5.06m**입니다.
 - **반복 실행** · 같은 설정으로 다시 실행했을 때 Nav2 목표 도착, AMCL 위치 RMSE 0.33m, 최종 목표 위치 오차 0.80m를 기록했습니다. [반복 실행 수치](docs/results/kitti07/amcl-nav2-repeat-metrics.json)
 - **평가 범위** · 가상 라이다는 같은 점유지도의 점유 셀을 대상으로 레이캐스팅합니다. 시뮬레이션 기준 자세는 센서 생성과 평가에 사용했습니다. 실차 및 실제 라이다 운용은 별도 검증이 필요합니다.
 

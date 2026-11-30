@@ -14,9 +14,11 @@ from geometry_msgs.msg import PoseWithCovarianceStamped, TransformStamped, Twist
 from lifecycle_msgs.msg import State
 from lifecycle_msgs.srv import GetState
 from nav2_msgs.action import NavigateToPose
+from nav2_msgs.msg import ParticleCloud
 from nav_msgs.msg import Odometry, Path as NavPath
 from rclpy.action import ActionClient
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
 from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 
@@ -103,6 +105,9 @@ class Drive(Node):
         self.command = (0.0, 0.0)
         self.estimate = None
         self.estimates_received = 0
+        self.particles = []
+        self.particle_count = 0
+        self.particle_updates = 0
         self.plan = []
         self.samples = []
         self.collisions = 0
@@ -126,6 +131,7 @@ class Drive(Node):
         self.seed_pub = self.create_publisher(PoseWithCovarianceStamped, "initialpose", 10)
         self.create_subscription(Twist, "cmd_vel", self.on_command, 10)
         self.create_subscription(PoseWithCovarianceStamped, "amcl_pose", self.on_estimate, 10)
+        self.create_subscription(ParticleCloud, "particle_cloud", self.on_particles, qos_profile_sensor_data)
         self.create_subscription(NavPath, "plan", self.on_plan, 10)
         self.navigator = ActionClient(self, NavigateToPose, "navigate_to_pose")
         self.navigator_state = self.create_client(GetState, "/bt_navigator/get_state")
@@ -139,6 +145,16 @@ class Drive(Node):
     def on_estimate(self, message):
         self.estimate = pose_values(message.pose.pose)
         self.estimates_received += 1
+
+    def on_particles(self, message):
+        if message.header.frame_id != "map":
+            return
+        particles = message.particles
+        self.particle_count = len(particles)
+        self.particle_updates += 1
+        selected = np.linspace(0, len(particles) - 1, min(len(particles), 120), dtype=int)
+        self.particles = [[round(particles[i].pose.position.x, 4), round(particles[i].pose.position.y, 4)]
+                          for i in selected]
 
     def on_plan(self, message):
         self.plan = [[p.pose.position.x, p.pose.position.y] for p in message.poses]
@@ -239,6 +255,8 @@ class Drive(Node):
                        self.start[2] + yaw]
         self.samples.append({"t": elapsed, "truth": self.truth.tolist(), "amcl": self.estimate,
                              "odom": odom_in_map, "cmd": [speed, turn], "plan": self.plan,
+                             "amcl_update": self.estimates_received, "particles": self.particles,
+                             "particle_count": self.particle_count,
                              "scan": hits[::2].round(3).tolist()})
 
     def save(self, output):
@@ -259,6 +277,7 @@ class Drive(Node):
                    "goal_error_m": final_error, "blocked_motion_attempts": self.collisions,
                    "elapsed_s": elapsed, "travel_m": travel,
                    "goal_sent_at_s": self.goal_sent_at, "amcl_pose_updates": self.estimates_received,
+                   "particle_cloud_updates": self.particle_updates,
                    "sample_count": len(self.samples), **errors}
         output.mkdir(parents=True, exist_ok=True)
         (output / "metrics.json").write_text(json.dumps(summary, indent=2) + "\n")
